@@ -12,7 +12,6 @@
   const ATT_ADE = 'Catasto © <a href="https://www.agenziaentrate.gov.it" target="_blank" rel="noopener">Agenzia delle Entrate</a> CC BY 4.0';
   const ATT_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
   const ATT_ESRI = 'Immagini © Esri';
-  const APP_SCHEDA = 'https://patrimonio.igeaspa.it/#appName=PATRIMONIOIGEASpA-335072229&page=detail&table=Patrimonio%20Immobiliare%20IGEA%20S.p.A.&row=';
 
   // Il catasto non pubblica in Web Mercator: si chiede in coordinate geografiche ETRS89.
   const CRS_4258 = L.extend({}, L.CRS.EPSG4326, { code: 'EPSG:4258' });
@@ -403,7 +402,6 @@
     const pos = `${b.lat},${b.lng}`;
     $('a-strada').href = `https://www.google.com/maps/dir/?api=1&destination=${pos}`;
     $('a-3d').href = `https://earth.google.com/web/@${pos},400a,800d,35y,0h,45t,0r`;
-    $('a-app').href = APP_SCHEDA + encodeURIComponent(b.id);
     $('scheda').hidden = false;
     document.body.classList.add('con-scheda');
   }
