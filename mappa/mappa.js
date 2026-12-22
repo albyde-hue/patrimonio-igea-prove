@@ -139,10 +139,17 @@
   })();
 
   // ---------- dati ----------
-  const beni = new Map();
+  const beni = new Map(), perMappale = new Map();
+  const chiaveMappale = (b) => [b.comune, b.sezione || '', b.foglio, b.mappale].join('|');
   let poligoni = null, evidenza = null, alone = null, pin = null;
 
-  const STILE_TUTTI = { color: '#ffd43b', weight: 1, opacity: 0.8, fillColor: '#ffd43b', fillOpacity: 0.08 };
+  // Terreni gialli, fabbricati lilla: leggibili su ortofoto e coerenti con la legenda.
+  const COLORE = { Terreno: '#ffd43b', Fabbricato: '#e599f7' };
+  const stileBene = (id) => {
+    const c = COLORE[(beni.get(id) || {}).natura] || '#ffd43b';
+    return { color: c, weight: 1.2, opacity: 0.9, fillColor: c, fillOpacity: 0.1 };
+  };
+  const STILE_TUTTI = stileBene;
   const STILE_SCELTO = { color: '#ff6b2c', weight: 3, opacity: 1, fillColor: '#ff6b2c', fillOpacity: 0.18 };
 
   Promise.all([
@@ -150,13 +157,20 @@
     fetch('../dati/poligoni.geojson').then((r) => { if (!r.ok) throw new Error('poligoni'); return r.json(); }),
     // Le concessioni sono un di più: se mancano, la mappa dei beni funziona lo stesso.
     fetch('../dati/concessioni.geojson').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    fetch('../dati/concessioni_info.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-  ]).then(([elenco, geo, conc, info]) => {
+    fetch('../dati/concessioni_info.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    fetch('../dati/beni_concessioni.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+  ]).then(([elenco, geo, conc, info, quote]) => {
     schedeStoriche = info || {};
-    elenco.forEach((b) => beni.set(b.id, b));
+    quoteConc = quote || {};
+    elenco.forEach((b) => {
+      beni.set(b.id, b);
+      const k = chiaveMappale(b);
+      if (!perMappale.has(k)) perMappale.set(k, []);
+      perMappale.get(k).push(b.id);
+    });
     if (conc) preparaConcessioni(conc);
     poligoni = L.geoJSON(geo, {
-      style: STILE_TUTTI,
+      style: (f) => stileBene(f.properties.id),
       onEachFeature: (f, strato) => strato.on('click', () => seleziona(f.properties.id, false))
     });
     if ($('tutti').checked) poligoni.addTo(mappa);
@@ -180,7 +194,7 @@
   const STILE_IN_CONC = { color: '#66d9e8', weight: 1.5, opacity: 1, fillColor: '#66d9e8', fillOpacity: 0.35 };
   mappa.createPane('concessioni').style.zIndex = 350;
   const concPerId = new Map();
-  let schedeStoriche = {};
+  let schedeStoriche = {}, quoteConc = {};
   let concessioni = null, concScelta = null;
 
   function preparaConcessioni(geo) {
@@ -208,7 +222,7 @@
     if (concScelta) concScelta.setStyle(STILE_CONC);
     concScelta = s; s.setStyle(STILE_CONC_SCELTA); s.bringToFront();
     const p = s.feature.properties, dentro = new Set(p.beni);
-    if (poligoni) poligoni.eachLayer((l) => l.setStyle(dentro.has(l.feature.properties.id) ? STILE_IN_CONC : STILE_TUTTI));
+    if (poligoni) poligoni.eachLayer((l) => l.setStyle(dentro.has(l.feature.properties.id) ? STILE_IN_CONC : stileBene(l.feature.properties.id)));
     $('c-tipo').textContent = p.tipo || 'Concessione mineraria';
     $('c-nome').textContent = p.nome;
     $('c-comune').textContent = p.comune;
@@ -268,7 +282,7 @@
   function chiudiConcessione() {
     if (concScelta) concScelta.setStyle(STILE_CONC);
     concScelta = null;
-    if (poligoni) poligoni.setStyle(STILE_TUTTI);
+    if (poligoni) poligoni.eachLayer((l) => l.setStyle(stileBene(l.feature.properties.id)));
     $('concessione').hidden = true;
   }
   $('c-chiudi').addEventListener('click', () => {
@@ -329,7 +343,8 @@
     $('s-luogo').textContent = [b.comune, b.localita].filter(Boolean).join(' · ');
     const righe = [
       ['Foglio', b.foglio], ['Mappale', b.mappale], ['Subalterno', b.sub], ['Sezione', b.sezione],
-      ['Categoria', b.categoria], ['Superficie', b.superficie && mq(b.superficie)],
+      ['Categoria', b.categoria], ['Catasto', b.catasto && b.catasto !== 'Ordinario' ? b.catasto : ''],
+      ['Accatastamento', b.stato], ['Superficie', b.superficie && mq(b.superficie)],
       ['Indirizzo', [b.indirizzo, b.civico].filter(Boolean).join(' ')]
     ];
     const dl = $('s-dati');
@@ -340,9 +355,8 @@
       dl.append(dt, dd);
     });
     $('s-nota').hidden = !senzaPerimetro;
-    const c = concDelBene(b.id), bc = $('s-conc');
-    bc.hidden = !c;
-    if (c) { bc.textContent = `Concessione mineraria: ${c.feature.properties.nome} →`; bc.onclick = () => apriConcessione(c.feature.properties.cid); }
+    mostraQuote(b);
+    mostraStessoMappale(b);
     const pos = `${b.lat},${b.lng}`;
     $('a-strada').href = `https://www.google.com/maps/dir/?api=1&destination=${pos}`;
     $('a-3d').href = `https://earth.google.com/web/@${pos},400a,800d,35y,0h,45t,0r`;
@@ -350,6 +364,77 @@
     $('scheda').hidden = false;
     document.body.classList.add('con-scheda');
   }
+  // Concessioni del bene: dal perimetro la quota stimata; senza perimetro, la sola appartenenza del punto.
+  function mostraQuote(b) {
+    const box = $('s-conc-elenco'); box.replaceChildren();
+    let righe = (quoteConc[b.id] || []).filter(([, q]) => q > 0);
+    if (!righe.length) { const c = concDelBene(b.id); if (c) righe = [[c.feature.properties.cid, null]]; }
+    $('s-concessioni').hidden = !righe.length;
+    righe.forEach(([cid, q]) => {
+      const s = concPerId.get(cid); if (!s) return;
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'quota';
+      const nome = document.createElement('span'); nome.textContent = s.feature.properties.nome;
+      const val = document.createElement('b'); val.textContent = q === null ? 'dentro' : `${q}%`;
+      bt.append(nome, val);
+      if (q !== null) {
+        const barra = document.createElement('div'); barra.className = 'barra-quota';
+        const pieno = document.createElement('span'); pieno.style.width = `${q}%`; barra.append(pieno); bt.append(barra);
+      }
+      bt.addEventListener('click', () => apriConcessione(cid));
+      box.append(bt);
+    });
+    if (righe.some(([, q]) => q !== null && q < 100)) {
+      const n = document.createElement('p'); n.className = 'fonti-titolo';
+      n.textContent = 'Quote stimate sulla superficie del perimetro; la parte restante è fuori dalle concessioni.';
+      box.append(n);
+    }
+  }
+  // Subalterni e accatastamenti diversi sullo stesso foglio e mappale.
+  function mostraStessoMappale(b) {
+    const ids = (perMappale.get(chiaveMappale(b)) || []);
+    $('s-mappale').hidden = ids.length < 2;
+    if (ids.length < 2) return;
+    $('s-mappale-titolo').textContent = `Stesso foglio ${b.foglio} e mappale ${b.mappale}: ${ids.length} beni`;
+    const ul = $('s-mappale-elenco'); ul.replaceChildren();
+    ids.map((i) => beni.get(i)).sort((x, y) => (Number(x.sub) || 0) - (Number(y.sub) || 0) || x.id.localeCompare(y.id))
+      .forEach((x) => {
+        const li = document.createElement('li');
+        li.textContent = x.id + (x.sub ? ` · sub ${x.sub}` : '');
+        const sp = document.createElement('span');
+        sp.textContent = [x.natura, x.categoria, x.catasto && x.catasto !== 'Ordinario' ? x.catasto : '', x.stato && x.stato !== 'Accatastato' ? x.stato : '']
+          .filter(Boolean).join(' · ');
+        li.append(sp);
+        if (x.id === b.id) li.className = 'corrente';
+        else li.addEventListener('click', () => seleziona(x.id, true));
+        ul.append(li);
+      });
+  }
+
+  // ---------- foglio e mappale sulla mappa (solo da vicino e solo per i beni in vista) ----------
+  const etichette = L.layerGroup().addTo(mappa);
+  function aggiornaEtichette() {
+    etichette.clearLayers();
+    if (!$('etichette').checked || !poligoni || mappa.getZoom() < 17) return;
+    const vista = mappa.getBounds(), fatti = new Set(), punti = [];
+    poligoni.eachLayer((l) => {
+      if (punti.length >= 120 || !vista.intersects(l.getBounds())) return;
+      const b = beni.get(l.feature.properties.id); if (!b) return;
+      const k = chiaveMappale(b);
+      if (fatti.has(k)) return; // un'etichetta per foglio e mappale
+      const c = l.getBounds().getCenter(), px = mappa.latLngToContainerPoint(c);
+      if (punti.some((q) => Math.abs(q.x - px.x) < 70 && Math.abs(q.y - px.y) < 18)) return; // niente sovrapposizioni
+      fatti.add(k); punti.push(px);
+      const subs = (perMappale.get(k) || []).map((i) => Number(beni.get(i).sub)).filter((n) => n > 0).sort((x, y) => x - y);
+      let testo = `F.${b.foglio || '?'} m.${b.mappale || '?'}`;
+      if (subs.length === 1) testo += ` s.${subs[0]}`;
+      else if (subs.length > 1) testo += ` s.${subs[0]}–${subs[subs.length - 1]} (${subs.length})`;
+      etichette.addLayer(L.tooltip({ permanent: true, direction: 'center', className: 'etichetta-catasto', interactive: false })
+        .setLatLng(c).setContent(testo));
+    });
+  }
+  mappa.on('moveend zoomend', aggiornaEtichette);
+  $('etichette').addEventListener('change', aggiornaEtichette);
+
   function chiudiScheda(togliClasse = true) {
     $('scheda').hidden = true;
     if (togliClasse) document.body.classList.remove('con-scheda');

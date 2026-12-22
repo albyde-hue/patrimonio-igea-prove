@@ -38,7 +38,13 @@
     <label class="interruttore"><input type="checkbox" id="catasto"> Catasto</label>
     <label class="interruttore"><input type="checkbox" id="tutti" checked> Tutti i beni</label>
     <label class="interruttore"><input type="checkbox" id="concessioni" checked> Concessioni</label>
+    <label class="interruttore"><input type="checkbox" id="etichette" checked> Foglio/mappale</label>
     <button type="button" id="confronta" class="confronta" aria-pressed="false">Ieri / oggi</button>
+    <div class="legenda" aria-label="Legenda">
+      <span><i class="q terreno"></i>Terreni</span>
+      <span><i class="q fabbricato"></i>Fabbricati</span>
+      <span><i class="q conc"></i>Concessioni</span>
+    </div>
   </section>
 
   <div id="cursore" class="cursore" hidden aria-hidden="true">
@@ -55,7 +61,14 @@
       <p id="s-luogo" class="luogo"></p>
     </div>
     <dl id="s-dati" class="dati"></dl>
-    <button type="button" id="s-conc" class="legame" hidden></button>
+    <section id="s-concessioni" class="blocco" hidden>
+      <h2 class="sottotitolo">Concessioni minerarie</h2>
+      <div id="s-conc-elenco"></div>
+    </section>
+    <section id="s-mappale" class="blocco" hidden>
+      <h2 class="sottotitolo" id="s-mappale-titolo">Stesso foglio e mappale</h2>
+      <ul id="s-mappale-elenco" class="elenco-beni"></ul>
+    </section>
     <p id="s-nota" class="nota" hidden>Perimetro non ancora disponibile: è mostrata la posizione.</p>
     <div class="azioni">
       <a id="a-strada" class="azione" target="_blank" rel="noopener">Indicazioni</a>

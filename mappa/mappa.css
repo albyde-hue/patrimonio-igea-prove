@@ -144,6 +144,25 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .fonti { margin: 0; padding-left: 18px; font-size: 13px; }
 .fonti a { color: #99e9f2; }
 
+.blocco { border-top: 1px solid var(--bordo); padding-top: 10px; margin-bottom: 12px; }
+.quota { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; width: 100%;
+  margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(16,152,173,.5);
+  background: rgba(16,152,173,.12); color: var(--testo); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.quota:hover { background: rgba(16,152,173,.28); }
+.quota b { font-size: 15px; }
+.barra-quota { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+.barra-quota span { display: block; height: 100%; background: #3bc9db; }
+.legenda { display: flex; gap: 10px; font-size: 12px; color: var(--testo-2); padding: 0 6px; }
+.legenda span { display: flex; align-items: center; gap: 5px; }
+.q { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+.q.terreno { background: rgba(255, 212, 59, .35); border: 2px solid #ffd43b; }
+.q.fabbricato { background: rgba(229, 153, 247, .35); border: 2px solid #e599f7; }
+.q.conc { border: 2px dashed #22b8cf; }
+.etichetta-catasto { background: rgba(10, 14, 12, .72); color: #fff; border: 0; border-radius: 6px; padding: 1px 6px;
+  font-size: 11px; font-weight: 600; box-shadow: none; white-space: nowrap; }
+.etichetta-catasto::before { display: none; }
+.elenco-beni li.corrente { background: rgba(255,107,44,.2); cursor: default; }
+
 /* etichette leaflet in tema */
 .leaflet-control-attribution { background: rgba(18,24,22,.7) !important; color: var(--testo-2) !important; font-size: 11px; }
 .leaflet-control-attribution a { color: #d3f9d8 !important; }
@@ -165,5 +184,6 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
     border-radius: 20px 20px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom));
   }
   .scheda:not([hidden]) ~ .strati, body.con-scheda .strati { display: none; }
+  .legenda { width: 100%; justify-content: center; }
   .leaflet-bottom.leaflet-right { bottom: 0; }
 }
