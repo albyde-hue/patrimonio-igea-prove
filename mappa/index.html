@@ -40,7 +40,7 @@
     <label class="interruttore"><input type="checkbox" id="catasto"> Catasto</label>
     <label class="interruttore"><input type="checkbox" id="tutti" checked> Tutti i beni</label>
     <label class="interruttore"><input type="checkbox" id="concessioni" checked> Concessioni</label>
-    <label class="interruttore"><input type="checkbox" id="etichette" checked> ID e mappale</label>
+    <label class="interruttore"><input type="checkbox" id="etichette" checked> ID IGEA</label>
     <button type="button" id="confronta" class="confronta" aria-pressed="false">Ieri / oggi</button>
     <button type="button" id="apri-riepilogo" class="confronta">Riepilogo terreni</button>
     <div class="legenda" aria-label="Legenda">
@@ -97,11 +97,11 @@
       <div><strong id="c-fabbricati">0</strong><span>fabbricati</span></div>
     </div>
     <!-- Sezioni richiudibili: dettagli e storia si chiudono per arrivare subito all'elenco dei beni. -->
-    <details id="c-dettagli" class="sezione-conc" open>
+    <details id="c-dettagli" class="sezione-conc">
       <summary>Dettagli della concessione</summary>
       <dl id="c-dati" class="dati"></dl>
     </details>
-    <details id="c-storia" class="sezione-conc storia" open hidden>
+    <details id="c-storia" class="sezione-conc storia" hidden>
       <summary>Storia e attività</summary>
       <dl id="c-storia-dati" class="dati storia-dati"></dl>
       <p id="c-attenzione" class="nota" hidden></p>
@@ -109,7 +109,7 @@
       <ul id="c-fonti" class="fonti"></ul>
     </details>
     <p id="c-senza-storia" class="fonti-titolo" hidden>Scheda storica in preparazione: nessuna fonte istituzionale verificata finora.</p>
-    <details id="c-elenco" class="sezione-conc" open>
+    <details id="c-elenco" class="sezione-conc">
       <summary>Beni nella concessione <span id="c-conta" class="conta"></span></summary>
       <ul id="c-beni" class="elenco-beni"></ul>
     </details>
@@ -149,7 +149,7 @@
     <button type="button" class="chiudi" id="f-chiudi" aria-label="Chiudi i filtri">×</button>
     <div class="scheda-testa"><span class="chip">Filtri</span><h1>Trova i beni</h1></div>
     <div id="f-menu" class="griglia-filtri"></div>
-    <div class="riga-filtri"><span id="f-conteggio"></span><button type="button" id="f-azzera" class="azione">Azzera</button></div>
+    <div class="riga-filtri"><span id="f-conteggio"></span><button type="button" id="f-azzera" class="azione">Azzera</button><button type="button" id="f-mappa" class="azione primaria">Vedi sulla mappa</button></div>
     <ul id="f-risultati" class="elenco-beni"></ul>
   </aside>
 

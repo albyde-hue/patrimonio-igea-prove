@@ -383,7 +383,7 @@
     $('s-luogo').textContent = sa ? sa.descrizione : [b.comune, b.localita].filter(Boolean).join(' · ');
     const box = $('s-sezioni'); box.replaceChildren();
     (sa ? sa.sezioni : []).forEach(([titolo, voci]) => {
-      const d = document.createElement('details'); d.className = 'sezione-app'; d.open = true;
+      const d = document.createElement('details'); d.className = 'sezione-app'; // chiusa: le apre chi naviga
       const s = document.createElement('summary'); s.textContent = titolo; d.append(s);
       if (voci.length) {
         const dl = document.createElement('dl'); dl.className = 'dati';
@@ -507,6 +507,7 @@
     if (!p.hidden && !$('f-menu').children.length) { montaFiltri(); applicaFiltri(); }
   });
   $('f-chiudi').addEventListener('click', () => { $('filtri').hidden = true; $('apri-filtri').setAttribute('aria-expanded', 'false'); });
+  $('f-mappa').addEventListener('click', () => $('f-chiudi').click()); // chiude il pannello, i beni trovati restano evidenziati
   $('f-azzera').addEventListener('click', () => { Object.keys(scelte).forEach((k) => { scelte[k] = ''; }); aggiornaFiltri(); applicaFiltri(); });
 
   // ---------- foglio e mappale sulla mappa (solo da vicino e solo per i beni in vista) ----------
@@ -527,8 +528,7 @@
       const ids = (perMappale.get(k) || [b.id]).slice().sort();
       const el = document.createElement('span');
       const idEl = document.createElement('b'); idEl.textContent = ids[0] + (ids.length > 1 ? ` +${ids.length - 1}` : '');
-      const mEl = document.createElement('small'); mEl.textContent = b.mappale || '';
-      el.append(idEl, mEl);
+      el.append(idEl); // etichetta con il solo ID IGEA (il mappale si legge sul livello Catasto)
       etichette.addLayer(L.tooltip({ permanent: true, direction: 'center', className: 'etichetta-catasto', interactive: false })
         .setLatLng(c).setContent(el));
     });
