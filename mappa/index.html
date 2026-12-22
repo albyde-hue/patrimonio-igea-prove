@@ -28,6 +28,7 @@
 
   <main id="mappa" aria-label="Mappa dei beni IGEA"></main>
 
+  <button type="button" id="apri-livelli" class="fab-livelli" aria-label="Livelli e strumenti" aria-expanded="false">☰</button>
   <section class="strati" aria-label="Sfondo della mappa">
     <div class="segmenti" role="radiogroup">
       <button type="button" data-sfondo="satellite" aria-pressed="true">Satellite</button>
@@ -39,7 +40,7 @@
     <label class="interruttore"><input type="checkbox" id="catasto"> Catasto</label>
     <label class="interruttore"><input type="checkbox" id="tutti" checked> Tutti i beni</label>
     <label class="interruttore"><input type="checkbox" id="concessioni" checked> Concessioni</label>
-    <label class="interruttore"><input type="checkbox" id="etichette" checked> Foglio/mappale</label>
+    <label class="interruttore"><input type="checkbox" id="etichette" checked> ID e mappale</label>
     <button type="button" id="confronta" class="confronta" aria-pressed="false">Ieri / oggi</button>
     <button type="button" id="apri-riepilogo" class="confronta">Riepilogo terreni</button>
     <div class="legenda" aria-label="Legenda">
@@ -56,6 +57,7 @@
   </div>
 
   <aside id="scheda" class="scheda" hidden aria-live="polite">
+    <button type="button" class="maniglia-foglio" aria-label="Ingrandisci o riduci la scheda"></button>
     <button type="button" class="chiudi" id="chiudi" aria-label="Chiudi la scheda">×</button>
     <div class="scheda-testa">
       <span id="s-natura" class="chip"></span>
@@ -82,6 +84,7 @@
   </aside>
 
   <aside id="concessione" class="scheda" hidden aria-live="polite">
+    <button type="button" class="maniglia-foglio" aria-label="Ingrandisci o riduci la scheda"></button>
     <button type="button" class="chiudi" id="c-chiudi" aria-label="Chiudi la scheda della concessione">×</button>
     <div class="scheda-testa">
       <span id="c-tipo" class="chip concessione"></span>
@@ -113,6 +116,7 @@
   </aside>
 
   <aside id="riepilogo" class="scheda riepilogo" hidden aria-live="polite">
+    <button type="button" class="maniglia-foglio" aria-label="Ingrandisci o riduci il riepilogo"></button>
     <button type="button" class="chiudi" id="r-chiudi" aria-label="Chiudi il riepilogo">×</button>
     <div class="scheda-testa">
       <span class="chip">Terreni IGEA</span>

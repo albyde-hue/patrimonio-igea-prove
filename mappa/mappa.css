@@ -161,6 +161,9 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .etichetta-catasto { background: rgba(10, 14, 12, .72); color: #fff; border: 0; border-radius: 6px; padding: 1px 6px;
   font-size: 11px; font-weight: 600; box-shadow: none; white-space: nowrap; }
 .etichetta-catasto::before { display: none; }
+.etichetta-catasto span { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.etichetta-catasto b { font-size: 11px; }
+.etichetta-catasto small { font-size: 10px; font-weight: 600; color: #ffd43b; }
 .elenco-beni li.corrente { background: rgba(255,107,44,.2); cursor: default; }
 
 .riepilogo { width: 420px; }
@@ -200,7 +203,9 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .cerca { display: flex; align-items: flex-start; }
 .cerca input { flex: 1; }
 .filtri-pannello { left: 14px; right: auto; width: 360px; }
-.griglia-filtri { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.griglia-filtri { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
+.griglia-filtri label { min-width: 0; }
+.griglia-filtri select { width: 100%; min-width: 0; }
 .griglia-filtri label { display: grid; gap: 3px; font-size: 12px; color: var(--testo-2); font-weight: 600; }
 .griglia-filtri select { height: 36px; border-radius: 9px; border: 1px solid var(--bordo); background: #1b2420; color: var(--testo); padding: 0 8px; font: inherit; font-size: 13px; }
 .riga-filtri { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--testo-2); }
@@ -215,20 +220,55 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .pin-bene { width: 22px; height: 22px; border-radius: 50%; background: var(--evidenza); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(255,107,44,.35); }
 
 /* smartphone */
+/* ---------- smartphone: la mappa resta protagonista ----------
+   - in alto solo ricerca e pulsante filtri (il marchio si nasconde)
+   - livelli e strumenti in un cassetto a destra, aperto dal pulsante tondo
+   - filtri in un cassetto a sinistra
+   - schede come pannello dal basso, ridotto o pieno (maniglia) */
+.fab-livelli, .maniglia-foglio { display: none; }
 @media (max-width: 720px) {
-  .prova { font-size: 11px; padding: 2px 10px; white-space: nowrap; }
-  .barra { flex-direction: column; align-items: stretch; top: 26px; left: 10px; right: 10px; gap: 8px; }
-  .marchio { padding: 7px 12px; }
-  .cerca { flex: none; margin: 0; }
-  .strati { left: 10px; right: 10px; bottom: 10px; justify-content: center; }
-  .segmenti button { padding: 7px 8px; }
-  .scheda {
-    top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 58%;
-    border-radius: 20px 20px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom));
-  }
-  .scheda:not([hidden]) ~ .strati, body.con-scheda .strati { display: none; }
-  .legenda { width: 100%; justify-content: center; }
+  .prova { top: auto; bottom: 0; left: 0; transform: none; font-size: 10px; padding: 1px 8px; border-radius: 0 6px 0 0; opacity: .85; }
+  .marchio { display: none; }
+  .barra { top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; z-index: 1170; } /* sopra ai cassetti: ricerca e filtri sempre raggiungibili */
+  .cerca { flex: 1; margin: 0; }
+  .cerca input { height: 42px; font-size: 15px; }
+  .pulsante-filtri { height: 42px; padding: 0 12px; margin-left: 6px; }
+  .risultati { top: 48px; }
+  .leaflet-control-zoom { display: none; } /* su smartphone si ingrandisce con due dita */
+
+  .fab-livelli { display: flex; position: fixed; z-index: 1150; right: 10px; top: calc(60px + env(safe-area-inset-top));
+    width: 46px; height: 46px; border-radius: 50%; align-items: center; justify-content: center; border: 1px solid var(--bordo);
+    background: var(--vetro); color: var(--testo); font-size: 20px; box-shadow: 0 6px 18px rgba(0,0,0,.4); cursor: pointer; }
+  body.livelli-aperti .fab-livelli { background: var(--verde); }
+
+  .strati { top: 0; bottom: 0; right: 0; left: auto; width: min(300px, 84vw); max-width: none; border-radius: 16px 0 0 16px;
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap; overflow: auto; padding: calc(116px + env(safe-area-inset-top)) 14px 20px;
+    transform: translateX(105%); transition: transform .25s ease; z-index: 1140; }
+  body.livelli-aperti .strati { transform: none; }
+  .strati .segmenti { flex-wrap: wrap; }
+  .strati .segmenti button { flex: 1 1 45%; padding: 9px 6px; }
+  .strati .interruttore { padding: 6px 2px; font-size: 14px; }
+  .strati .confronta { padding: 10px; font-size: 14px; }
+  .legenda { flex-direction: column; gap: 6px; padding: 6px 2px; }
+  .scheda:not([hidden]) ~ .strati, body.con-scheda .strati { display: flex; }
+
+  /* pannelli dal basso: ridotti (la mappa resta visibile sopra), pieni con la maniglia */
+  .scheda { top: auto; bottom: 0; left: 0; right: 0; width: auto; height: 40vh; max-height: none;
+    border-radius: 18px 18px 0 0; padding: 4px 16px calc(14px + env(safe-area-inset-bottom)); transition: height .25s ease; }
+  .scheda.piena { height: 88vh; }
+  .maniglia-foglio { display: block; width: 100%; height: 22px; border: 0; background: none; cursor: pointer; position: sticky; top: 0; z-index: 2; }
+  .maniglia-foglio::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); margin: 6px auto; }
+  .scheda .chiudi { top: 14px; }
+  .scheda h1 { font-size: 22px; margin-top: 4px; }
   .riepilogo { width: auto; }
-  .filtri-pannello { right: 0; left: 0; width: auto; }
+
+  /* filtri: cassetto laterale a sinistra a tutta altezza, la mappa resta visibile a destra */
+  .scheda.filtri-pannello { top: 0; bottom: 0; left: 0; right: auto; height: auto; width: min(340px, 88vw);
+    border-radius: 0 16px 16px 0; padding: calc(62px + env(safe-area-inset-top)) 14px 16px; z-index: 1160; }
+  .scheda.filtri-pannello .chiudi { top: calc(62px + env(safe-area-inset-top)); }
+  body.con-scheda .prova, body.livelli-aperti .prova { display: none; } /* la fascia di prova non copre i pannelli */
+  .filtri-pannello .maniglia-foglio { display: none; }
+  .griglia-filtri select { height: 40px; font-size: 14px; }
   .leaflet-bottom.leaflet-right { bottom: 0; }
+}
 }

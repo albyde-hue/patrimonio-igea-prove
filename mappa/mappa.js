@@ -145,12 +145,40 @@
 
   // Terreni gialli, fabbricati lilla: leggibili su ortofoto e coerenti con la legenda.
   const COLORE = { Terreno: '#ffd43b', Fabbricato: '#e599f7' };
+  const CAMPITURA = { Terreno: 'url(#campitura-terreno)', Fabbricato: 'url(#campitura-fabbricato)' };
   const stileBene = (id) => {
-    const c = COLORE[(beni.get(id) || {}).natura] || '#ffd43b';
-    return { color: c, weight: 1.2, opacity: 0.9, fillColor: c, fillOpacity: 0.1 };
+    const n = (beni.get(id) || {}).natura, c = COLORE[n] || '#ffd43b';
+    return { color: c, weight: 1.2, opacity: 0.95, fillColor: CAMPITURA[n] || c, fillOpacity: 0.85 };
   };
   const STILE_TUTTI = stileBene;
-  const STILE_SCELTO = { color: '#ff6b2c', weight: 3, opacity: 1, fillColor: '#ff6b2c', fillOpacity: 0.18 };
+  const STILE_SCELTO = { color: '#ff6b2c', weight: 3, opacity: 1, fillColor: 'url(#campitura-scelto)', fillOpacity: 1 };
+
+  // Campiture come nelle mappe catastali: tratteggio diagonale per i terreni, reticolo per i fabbricati,
+  // tratteggio arancio fitto per il bene scelto. Servono il disegno SVG (non canvas) e i motivi definiti qui.
+  const disegnoSvg = L.svg({ padding: 0.5 });
+  function campiture() {
+    const svg = disegnoSvg._container;
+    if (!svg || svg.querySelector('#campitura-terreno')) return;
+    const ns = 'http://www.w3.org/2000/svg', defs = document.createElementNS(ns, 'defs');
+    const motivo = (id, colore, passo, angolo, incrocio, spessore) => {
+      const p = document.createElementNS(ns, 'pattern');
+      [['id', id], ['patternUnits', 'userSpaceOnUse'], ['width', passo], ['height', passo], ['patternTransform', `rotate(${angolo})`]]
+        .forEach(([k, v]) => p.setAttribute(k, v));
+      const fondo = document.createElementNS(ns, 'rect');
+      [['width', passo], ['height', passo], ['fill', colore], ['fill-opacity', '0.08']].forEach(([k, v]) => fondo.setAttribute(k, v));
+      p.append(fondo);
+      (incrocio ? [[0, 0, 0, passo], [0, 0, passo, 0]] : [[0, 0, 0, passo]]).forEach(([x1, y1, x2, y2]) => {
+        const l = document.createElementNS(ns, 'line');
+        Object.entries({ x1, y1, x2, y2, stroke: colore, 'stroke-width': spessore, 'stroke-opacity': '0.8' }).forEach(([k, v]) => l.setAttribute(k, v));
+        p.append(l);
+      });
+      defs.append(p);
+    };
+    motivo('campitura-terreno', '#ffd43b', 7, 45, false, 1.6);
+    motivo('campitura-fabbricato', '#e599f7', 6, 45, true, 1.2);
+    motivo('campitura-scelto', '#ff6b2c', 5, -45, false, 2.2);
+    svg.prepend(defs);
+  }
 
   Promise.all([
     fetch('../dati/beni.json').then((r) => { if (!r.ok) throw new Error('beni'); return r.json(); }),
@@ -172,10 +200,13 @@
     });
     if (conc) preparaConcessioni(conc);
     poligoni = L.geoJSON(geo, {
+      renderer: disegnoSvg,
       style: (f) => stileBene(f.properties.id),
-      onEachFeature: (f, strato) => strato.on('click', () => seleziona(f.properties.id, false))
+      // il clic su un bene non arriva alla mappa (che altrimenti deselezionerebbe)
+      onEachFeature: (f, strato) => strato.on('click', (e) => { L.DomEvent.stop(e); seleziona(f.properties.id, false); })
     });
     if ($('tutti').checked) poligoni.addTo(mappa);
+    campiture(); // il contenitore SVG esiste dopo il primo strato disegnato
     $('carico').hidden = true;
     avvio();
   }).catch(() => {
@@ -205,7 +236,7 @@
       onEachFeature: (f, s) => {
         concPerId.set(f.properties.cid, s);
         s.bindTooltip(f.properties.nome, { sticky: true, className: 'etichetta-conc' });
-        s.on('click', () => apriConcessione(f.properties.cid, false));
+        s.on('click', (e) => { L.DomEvent.stop(e); apriConcessione(f.properties.cid, false); });
       }
     });
     if ($('concessioni').checked) concessioni.addTo(mappa);
@@ -314,8 +345,9 @@
     const f = poligoni && poligoni.getLayers().find((s) => s.feature.properties.id === id);
     if (f) {
       const g = f.feature;
-      alone = L.geoJSON(g, { style: { color: '#ff6b2c', weight: 10, opacity: 0.3, fill: false }, interactive: false }).addTo(mappa);
-      evidenza = L.geoJSON(g, { style: STILE_SCELTO, interactive: false }).addTo(mappa);
+      alone = L.geoJSON(g, { renderer: disegnoSvg, style: { color: '#ff6b2c', weight: 10, opacity: 0.3, fill: false }, interactive: false }).addTo(mappa);
+      evidenza = L.geoJSON(g, { renderer: disegnoSvg, style: STILE_SCELTO, interactive: false }).addTo(mappa);
+      campiture();
       if (vola) mappa.flyToBounds(evidenza.getBounds(), { ...margini(), maxZoom: zoom ? Math.min(zoom, 19) : 18, duration: 1.2 });
     } else {
       pin = L.marker([b.lat, b.lng], { icon: L.divIcon({ className: '', html: '<div class="pin-bene"></div>', iconSize: [22, 22] }) }).addTo(mappa);
@@ -331,7 +363,7 @@
   // Su smartphone la scheda copre la metà bassa: il bene va inquadrato nella parte libera.
   function margini() {
     return window.innerWidth <= 720
-      ? { paddingTopLeft: [30, 170], paddingBottomRight: [30, Math.round(window.innerHeight * 0.6)] }
+      ? { paddingTopLeft: [30, 70], paddingBottomRight: [30, Math.round(window.innerHeight * 0.44)] }
       : { paddingTopLeft: [80, 90], paddingBottomRight: [420, 90] };
   }
 
@@ -489,14 +521,16 @@
       const k = chiaveMappale(b);
       if (fatti.has(k)) return; // un'etichetta per foglio e mappale
       const c = l.getBounds().getCenter(), px = mappa.latLngToContainerPoint(c);
-      if (punti.some((q) => Math.abs(q.x - px.x) < 70 && Math.abs(q.y - px.y) < 18)) return; // niente sovrapposizioni
+      if (punti.some((q) => Math.abs(q.x - px.x) < 60 && Math.abs(q.y - px.y) < 30)) return; // niente sovrapposizioni
       fatti.add(k); punti.push(px);
-      const subs = (perMappale.get(k) || []).map((i) => Number(beni.get(i).sub)).filter((n) => n > 0).sort((x, y) => x - y);
-      let testo = `F.${b.foglio || '?'} m.${b.mappale || '?'}`;
-      if (subs.length === 1) testo += ` s.${subs[0]}`;
-      else if (subs.length > 1) testo += ` s.${subs[0]}–${subs[subs.length - 1]} (${subs.length})`;
+      // etichetta: ID IGEA (con "+N" se più beni sullo stesso mappale) e sotto il numero di mappale, come nelle mappe catastali
+      const ids = (perMappale.get(k) || [b.id]).slice().sort();
+      const el = document.createElement('span');
+      const idEl = document.createElement('b'); idEl.textContent = ids[0] + (ids.length > 1 ? ` +${ids.length - 1}` : '');
+      const mEl = document.createElement('small'); mEl.textContent = b.mappale || '';
+      el.append(idEl, mEl);
       etichette.addLayer(L.tooltip({ permanent: true, direction: 'center', className: 'etichetta-catasto', interactive: false })
-        .setLatLng(c).setContent(testo));
+        .setLatLng(c).setContent(el));
     });
   }
   mappa.on('moveend zoomend', aggiornaEtichette);
@@ -639,6 +673,37 @@
     if (e.key === 'Enter') { const p = lista.querySelector('li'); if (p) p.click(); }
     if (e.key === 'Escape') lista.hidden = true;
   });
+
+  // ---------- smartphone: cassetti e pannelli a due altezze ----------
+  const smartphone = () => window.innerWidth <= 720;
+  $('apri-livelli').addEventListener('click', () => {
+    const aperto = document.body.classList.toggle('livelli-aperti');
+    $('apri-livelli').setAttribute('aria-expanded', String(aperto));
+    if (aperto && smartphone()) $('filtri').hidden = true;
+  });
+  // un tocco sulla mappa chiude il cassetto dei livelli
+  mappa.on('click', () => { if (smartphone()) document.body.classList.remove('livelli-aperti'); deseleziona(); });
+
+  // Deselezione: clic su una zona vuota della mappa o tasto Esc chiudono la scheda (bene o concessione)
+  // e tolgono l'evidenziazione; Esc chiude anche cassetti e filtri.
+  function deseleziona() {
+    if (!$('scheda').hidden) $('chiudi').click();
+    if (!$('concessione').hidden) $('c-chiudi').click();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.target.matches('input, select, textarea')) return;
+    deseleziona();
+    document.body.classList.remove('livelli-aperti');
+    if (!$('filtri').hidden) $('f-chiudi').click();
+    if (!$('riepilogo').hidden) $('r-chiudi').click();
+  });
+  document.querySelectorAll('.maniglia-foglio').forEach((m) => m.addEventListener('click', () => m.parentElement.classList.toggle('piena')));
+  // ogni pannello dal basso si apre ridotto, così la mappa resta visibile
+  new MutationObserver((cambi) => cambi.forEach((c) => { if (!c.target.hidden) c.target.classList.remove('piena'); }))
+    .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  // scegliendo uno strumento dal cassetto, il cassetto si chiude per mostrare il risultato
+  ['confronta', 'apri-riepilogo'].forEach((id) => $(id).addEventListener('click', () => { if (smartphone()) document.body.classList.remove('livelli-aperti'); }));
+  $('apri-filtri').addEventListener('click', () => { if (smartphone()) document.body.classList.remove('livelli-aperti'); });
 
   // ---------- avvisi ----------
   let tAvviso = 0;
