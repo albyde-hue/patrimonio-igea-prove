@@ -147,9 +147,12 @@
 
   Promise.all([
     fetch('../dati/beni.json').then((r) => { if (!r.ok) throw new Error('beni'); return r.json(); }),
-    fetch('../dati/poligoni.geojson').then((r) => { if (!r.ok) throw new Error('poligoni'); return r.json(); })
-  ]).then(([elenco, geo]) => {
+    fetch('../dati/poligoni.geojson').then((r) => { if (!r.ok) throw new Error('poligoni'); return r.json(); }),
+    // Le concessioni sono un di più: se mancano, la mappa dei beni funziona lo stesso.
+    fetch('../dati/concessioni.geojson').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  ]).then(([elenco, geo, conc]) => {
     elenco.forEach((b) => beni.set(b.id, b));
+    if (conc) preparaConcessioni(conc);
     poligoni = L.geoJSON(geo, {
       style: STILE_TUTTI,
       onEachFeature: (f, strato) => strato.on('click', () => seleziona(f.properties.id, false))
@@ -166,8 +169,91 @@
     if (e.target.checked) poligoni.addTo(mappa); else mappa.removeLayer(poligoni);
   });
 
+  // ---------- concessioni minerarie ----------
+  const MINERALI = { Pb: 'piombo', Zn: 'zinco', Ag: 'argento', Cu: 'rame', Fe: 'ferro', F: 'fluorite', Ba: 'barite',
+    Sb: 'antimonio', Au: 'oro', W: 'tungsteno', Mo: 'molibdeno', As: 'arsenico', Bi: 'bismuto', Mn: 'manganese',
+    Ni: 'nichel', Co: 'cobalto', Hg: 'mercurio', Sn: 'stagno', Cd: 'cadmio' };
+  const STILE_CONC = { color: '#22b8cf', weight: 2, dashArray: '6 6', opacity: 0.9, fillColor: '#22b8cf', fillOpacity: 0.05 };
+  const STILE_CONC_SCELTA = { color: '#3bc9db', weight: 4, dashArray: null, opacity: 1, fillColor: '#3bc9db', fillOpacity: 0.12 };
+  const STILE_IN_CONC = { color: '#66d9e8', weight: 1.5, opacity: 1, fillColor: '#66d9e8', fillOpacity: 0.35 };
+  mappa.createPane('concessioni').style.zIndex = 350;
+  const concPerId = new Map();
+  let concessioni = null, concScelta = null;
+
+  function preparaConcessioni(geo) {
+    concessioni = L.geoJSON(geo, {
+      pane: 'concessioni', style: STILE_CONC,
+      onEachFeature: (f, s) => {
+        concPerId.set(f.properties.cid, s);
+        s.bindTooltip(f.properties.nome, { sticky: true, className: 'etichetta-conc' });
+        s.on('click', () => apriConcessione(f.properties.cid, false));
+      }
+    });
+    if ($('concessioni').checked) concessioni.addTo(mappa);
+  }
+  $('concessioni').addEventListener('change', (e) => {
+    if (!concessioni) return;
+    if (e.target.checked) concessioni.addTo(mappa); else { chiudiConcessione(); mappa.removeLayer(concessioni); }
+  });
+  const concDelBene = (id) => concessioni && concessioni.getLayers().find((s) => s.feature.properties.beni.includes(id));
+  const minerali = (s) => s.split(/[,\s]+/).filter(Boolean).map((m) => MINERALI[m] || m).join(', ');
+
+  function apriConcessione(cid, vola = true) {
+    const s = concPerId.get(cid);
+    if (!s) return;
+    chiudiScheda(false);
+    if (concScelta) concScelta.setStyle(STILE_CONC);
+    concScelta = s; s.setStyle(STILE_CONC_SCELTA); s.bringToFront();
+    const p = s.feature.properties, dentro = new Set(p.beni);
+    if (poligoni) poligoni.eachLayer((l) => l.setStyle(dentro.has(l.feature.properties.id) ? STILE_IN_CONC : STILE_TUTTI));
+    $('c-tipo').textContent = p.tipo || 'Concessione mineraria';
+    $('c-nome').textContent = p.nome;
+    $('c-comune').textContent = p.comune;
+    $('c-tot').textContent = p.beni.length.toLocaleString('it-IT');
+    $('c-terreni').textContent = p.terreni.toLocaleString('it-IT');
+    $('c-fabbricati').textContent = p.fabbricati.toLocaleString('it-IT');
+    const dl = $('c-dati'); dl.replaceChildren();
+    [['Minerali', p.minerali && minerali(p.minerali)], ['Numero', p.numero], ['Codice IGEA', p.codice],
+     ['Stato', p.rinunciata ? `Rinunciata (${p.rinunciata})` : '']].filter(([, v]) => v).forEach(([k, v]) => {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      dl.append(dt, dd);
+    });
+    const ul = $('c-beni'); ul.replaceChildren();
+    p.beni.map((i) => beni.get(i)).filter(Boolean)
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .forEach((b) => {
+        const li = document.createElement('li');
+        li.textContent = b.id;
+        const sp = document.createElement('span');
+        sp.textContent = [b.natura, b.localita].filter(Boolean).join(' · ');
+        li.append(sp);
+        li.addEventListener('click', () => seleziona(b.id, true));
+        ul.append(li);
+      });
+    if (!p.beni.length) { const li = document.createElement('li'); li.textContent = 'Nessun bene IGEA in questo perimetro'; ul.append(li); }
+    $('concessione').hidden = false;
+    document.body.classList.add('con-scheda');
+    if (vola) mappa.flyToBounds(s.getBounds(), { ...margini(), maxZoom: 15, duration: 1.2 });
+    else mappa.fitBounds(s.getBounds(), { ...margini(), maxZoom: 15 });
+    history.replaceState(null, '', `?concessione=${encodeURIComponent(cid)}`);
+  }
+  function chiudiConcessione() {
+    if (concScelta) concScelta.setStyle(STILE_CONC);
+    concScelta = null;
+    if (poligoni) poligoni.setStyle(STILE_TUTTI);
+    $('concessione').hidden = true;
+  }
+  $('c-chiudi').addEventListener('click', () => {
+    chiudiConcessione();
+    document.body.classList.remove('con-scheda');
+    history.replaceState(null, '', location.pathname);
+  });
+
   function avvio() {
     mettiSfondo('satellite');
+    const cid = leggi('concessione');
+    if (/^c\d{1,3}$/.test(cid) && concPerId.has(cid)) { apriConcessione(cid, true); return; }
     const id = leggi('id').toUpperCase();
     if (idValido(id) && beni.has(id)) { seleziona(id, true, num(leggi('zoom'))); return; }
     // Solo coordinate (link vecchi): centra sul punto senza scheda.
@@ -190,6 +276,7 @@
       pin = L.marker([b.lat, b.lng], { icon: L.divIcon({ className: '', html: '<div class="pin-bene"></div>', iconSize: [22, 22] }) }).addTo(mappa);
       if (vola) mappa.flyTo([b.lat, b.lng], zoom || 17, { duration: 1.2 });
     }
+    if (!$('concessione').hidden) chiudiConcessione();
     mostraScheda(b, !f);
     history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
   }
@@ -226,6 +313,9 @@
       dl.append(dt, dd);
     });
     $('s-nota').hidden = !senzaPerimetro;
+    const c = concDelBene(b.id), bc = $('s-conc');
+    bc.hidden = !c;
+    if (c) { bc.textContent = `Concessione mineraria: ${c.feature.properties.nome} →`; bc.onclick = () => apriConcessione(c.feature.properties.cid); }
     const pos = `${b.lat},${b.lng}`;
     $('a-strada').href = `https://www.google.com/maps/dir/?api=1&destination=${pos}`;
     $('a-3d').href = `https://earth.google.com/web/@${pos},400a,800d,35y,0h,45t,0r`;
@@ -233,12 +323,13 @@
     $('scheda').hidden = false;
     document.body.classList.add('con-scheda');
   }
-  $('chiudi').addEventListener('click', () => {
+  function chiudiScheda(togliClasse = true) {
     $('scheda').hidden = true;
-    document.body.classList.remove('con-scheda');
+    if (togliClasse) document.body.classList.remove('con-scheda');
     [evidenza, alone, pin].forEach((s) => s && mappa.removeLayer(s));
-    history.replaceState(null, '', location.pathname);
-  });
+    evidenza = alone = pin = null;
+  }
+  $('chiudi').addEventListener('click', () => { chiudiScheda(); history.replaceState(null, '', location.pathname); });
   $('a-condividi').addEventListener('click', async () => {
     const url = location.href;
     const titolo = `Bene IGEA ${$('s-id').textContent}`;

@@ -37,6 +37,7 @@
     </div>
     <label class="interruttore"><input type="checkbox" id="catasto"> Catasto</label>
     <label class="interruttore"><input type="checkbox" id="tutti" checked> Tutti i beni</label>
+    <label class="interruttore"><input type="checkbox" id="concessioni" checked> Concessioni</label>
     <button type="button" id="confronta" class="confronta" aria-pressed="false">Ieri / oggi</button>
   </section>
 
@@ -54,6 +55,7 @@
       <p id="s-luogo" class="luogo"></p>
     </div>
     <dl id="s-dati" class="dati"></dl>
+    <button type="button" id="s-conc" class="legame" hidden></button>
     <p id="s-nota" class="nota" hidden>Perimetro non ancora disponibile: è mostrata la posizione.</p>
     <div class="azioni">
       <a id="a-strada" class="azione" target="_blank" rel="noopener">Indicazioni</a>
@@ -61,6 +63,23 @@
       <a id="a-3d" class="azione" target="_blank" rel="noopener">Vista 3D</a>
       <a id="a-app" class="azione primaria" target="_blank" rel="noopener">Scheda completa</a>
     </div>
+  </aside>
+
+  <aside id="concessione" class="scheda" hidden aria-live="polite">
+    <button type="button" class="chiudi" id="c-chiudi" aria-label="Chiudi la scheda della concessione">×</button>
+    <div class="scheda-testa">
+      <span id="c-tipo" class="chip concessione"></span>
+      <h1 id="c-nome"></h1>
+      <p id="c-comune" class="luogo"></p>
+    </div>
+    <div class="contatori">
+      <div><strong id="c-tot">0</strong><span>beni IGEA</span></div>
+      <div><strong id="c-terreni">0</strong><span>terreni</span></div>
+      <div><strong id="c-fabbricati">0</strong><span>fabbricati</span></div>
+    </div>
+    <dl id="c-dati" class="dati"></dl>
+    <h2 class="sottotitolo">Beni nella concessione</h2>
+    <ul id="c-beni" class="elenco-beni"></ul>
   </aside>
 
   <div id="avviso" class="avviso" role="status" hidden></div>
