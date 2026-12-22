@@ -21,6 +21,7 @@
     </div>
     <div class="cerca">
       <input id="cerca" type="search" placeholder="Cerca ID, comune o località" autocomplete="off" aria-label="Cerca un bene">
+      <button type="button" id="apri-filtri" class="pulsante-filtri" aria-expanded="false">Filtri <b id="n-filtri">0</b></button>
       <ul id="risultati" class="risultati" role="listbox" hidden></ul>
     </div>
   </header>
@@ -61,7 +62,8 @@
       <h1 id="s-id"></h1>
       <p id="s-luogo" class="luogo"></p>
     </div>
-    <dl id="s-dati" class="dati"></dl>
+    <!-- Campi, etichette e valori come nella scheda dell'app (verificati su 31 beni); sezioni richiudibili. -->
+    <div id="s-sezioni"></div>
     <section id="s-concessioni" class="blocco" hidden>
       <h2 class="sottotitolo">Concessioni minerarie</h2>
       <div id="s-conc-elenco"></div>
@@ -136,6 +138,15 @@
       <thead><tr><th>Gruppo</th><th>Terreni</th><th>Ettari</th></tr></thead>
       <tbody id="r-righe"></tbody>
     </table>
+  </aside>
+
+  <!-- Gli 8 filtri dell'app, a tendina e collegati tra loro: ogni menu mostra solo i valori ancora possibili. -->
+  <aside id="filtri" class="scheda filtri-pannello" hidden aria-label="Filtri">
+    <button type="button" class="chiudi" id="f-chiudi" aria-label="Chiudi i filtri">×</button>
+    <div class="scheda-testa"><span class="chip">Filtri</span><h1>Trova i beni</h1></div>
+    <div id="f-menu" class="griglia-filtri"></div>
+    <div class="riga-filtri"><span id="f-conteggio"></span><button type="button" id="f-azzera" class="azione">Azzera</button></div>
+    <ul id="f-risultati" class="elenco-beni"></ul>
   </aside>
 
   <div id="avviso" class="avviso" role="status" hidden></div>

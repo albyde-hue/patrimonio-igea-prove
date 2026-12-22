@@ -158,8 +158,10 @@
     // Le concessioni sono un di più: se mancano, la mappa dei beni funziona lo stesso.
     fetch('../dati/concessioni.geojson').then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch('../dati/concessioni_info.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-    fetch('../dati/beni_concessioni.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-  ]).then(([elenco, geo, conc, info, quote]) => {
+    fetch('../dati/beni_concessioni.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    fetch('../dati/schede.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+  ]).then(([elenco, geo, conc, info, quote, schedeApp]) => {
+    schede = schedeApp || {};
     schedeStoriche = info || {};
     quoteConc = quote || {};
     elenco.forEach((b) => {
@@ -194,7 +196,7 @@
   const STILE_IN_CONC = { color: '#66d9e8', weight: 1.5, opacity: 1, fillColor: '#66d9e8', fillOpacity: 0.35 };
   mappa.createPane('concessioni').style.zIndex = 350;
   const concPerId = new Map();
-  let schedeStoriche = {}, quoteConc = {};
+  let schedeStoriche = {}, quoteConc = {}, schede = {};
   let concessioni = null, concScelta = null;
 
   function preparaConcessioni(geo) {
@@ -321,6 +323,7 @@
     }
     if (!$('concessione').hidden) chiudiConcessione();
     $('riepilogo').hidden = true;
+    if (window.innerWidth <= 720) $('filtri').hidden = true; // su smartphone un solo pannello alla volta
     mostraScheda(b, !f);
     history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
   }
@@ -343,19 +346,24 @@
     nat.textContent = b.natura || 'Bene';
     nat.className = 'chip' + (b.natura === 'Fabbricato' ? ' fabbricato' : '');
     $('s-id').textContent = b.id;
-    $('s-luogo').textContent = [b.comune, b.localita].filter(Boolean).join(' · ');
-    const righe = [
-      ['Foglio', b.foglio], ['Mappale', b.mappale], ['Subalterno', b.sub], ['Sezione', b.sezione],
-      ['Categoria', b.categoria], ['Catasto', b.catasto && b.catasto !== 'Ordinario' ? b.catasto : ''],
-      ['Accatastamento', b.stato], ['Superficie', b.superficie && mq(b.superficie)],
-      ['Indirizzo', [b.indirizzo, b.civico].filter(Boolean).join(' ')]
-    ];
-    const dl = $('s-dati');
-    dl.replaceChildren();
-    righe.filter(([, v]) => v).forEach(([k, v]) => {
-      const dt = document.createElement('dt'); dt.textContent = k;
-      const dd = document.createElement('dd'); dd.textContent = v;
-      dl.append(dt, dd);
+    const sa = schede[b.id];
+    // intestazione e sezioni esattamente come nell'app ("Comune - (Località)", stesse etichette e valori)
+    $('s-luogo').textContent = sa ? sa.descrizione : [b.comune, b.localita].filter(Boolean).join(' · ');
+    const box = $('s-sezioni'); box.replaceChildren();
+    (sa ? sa.sezioni : []).forEach(([titolo, voci]) => {
+      const d = document.createElement('details'); d.className = 'sezione-app'; d.open = true;
+      const s = document.createElement('summary'); s.textContent = titolo; d.append(s);
+      if (voci.length) {
+        const dl = document.createElement('dl'); dl.className = 'dati';
+        voci.forEach(([k, v]) => {
+          const dt = document.createElement('dt'); dt.textContent = k;
+          const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd);
+        });
+        d.append(dl);
+      } else {
+        const p = document.createElement('p'); p.className = 'vuota'; p.textContent = 'Nessun campo pubblicato nell\'app.'; d.append(p);
+      }
+      box.append(d);
     });
     $('s-nota').hidden = !senzaPerimetro;
     mostraQuote(b);
@@ -412,6 +420,62 @@
         ul.append(li);
       });
   }
+
+  // ---------- gli 8 filtri dell'app (a tendina, collegati tra loro) ----------
+  const FILTRI = [['id', 'ID'], ['comune', 'Comune'], ['localita', 'Località'], ['natura', 'Natura del bene'],
+    ['sezione', 'Sezione'], ['foglio', 'Foglio'], ['mappale', 'Mappale'], ['sub', 'Subalterno']];
+  const scelte = {}, menu = {};
+  const ordina = (a, b) => { const x = Number(a), y = Number(b); return Number.isFinite(x) && Number.isFinite(y) ? x - y : String(a).localeCompare(String(b), 'it'); };
+  const filtrati = (escludi = null) => [...beni.values()].filter((b) => Object.entries(scelte).every(([k, v]) => k === escludi || !v || String(b[k] || '') === v));
+  function montaFiltri() {
+    const box = $('f-menu'); box.replaceChildren();
+    FILTRI.forEach(([k, et]) => {
+      const l = document.createElement('label'); const s = document.createElement('span'); s.textContent = et;
+      const sel = document.createElement('select'); sel.dataset.chiave = k; sel.setAttribute('aria-label', et);
+      sel.addEventListener('change', () => { scelte[k] = sel.value; aggiornaFiltri(); applicaFiltri(); });
+      l.append(s, sel); box.append(l); menu[k] = sel;
+    });
+    aggiornaFiltri();
+  }
+  // ogni menu mostra solo i valori possibili dati gli altri filtri, con il numero di beni
+  function aggiornaFiltri() {
+    FILTRI.forEach(([k]) => {
+      const conta = new Map();
+      filtrati(k).forEach((b) => { if (b[k]) conta.set(b[k], (conta.get(b[k]) || 0) + 1); });
+      const sel = menu[k], att = scelte[k] || '';
+      sel.replaceChildren(new Option(`Tutti (${[...conta.values()].reduce((a, c) => a + c, 0)})`, ''));
+      [...conta.keys()].sort(ordina).forEach((v) => sel.append(new Option(`${v} (${conta.get(v)})`, v)));
+      sel.value = att;
+    });
+    $('n-filtri').textContent = Object.values(scelte).filter(Boolean).length;
+  }
+  function applicaFiltri() {
+    const lista = filtrati(), attivi = Object.values(scelte).some(Boolean), dentro = new Set(lista.map((b) => b.id));
+    $('f-conteggio').textContent = `${lista.length.toLocaleString('it-IT')} beni`;
+    const ul = $('f-risultati'); ul.replaceChildren();
+    lista.slice(0, 200).sort((a, b) => a.id.localeCompare(b.id)).forEach((b) => {
+      const li = document.createElement('li'); li.textContent = b.id;
+      const sp = document.createElement('span'); sp.textContent = [b.natura, b.localita].filter(Boolean).join(' · ');
+      li.append(sp); li.addEventListener('click', () => seleziona(b.id, true)); ul.append(li);
+    });
+    if (lista.length > 200) { const li = document.createElement('li'); li.textContent = `… e altri ${lista.length - 200}: restringi i filtri`; ul.append(li); }
+    if (!poligoni) return;
+    const lim = L.latLngBounds([]);
+    poligoni.eachLayer((l) => {
+      const id = l.feature.properties.id, ok = !attivi || dentro.has(id);
+      l.setStyle(attivi && ok ? STILE_IN_CONC : ok ? stileBene(id) : { ...stileBene(id), opacity: 0.15, fillOpacity: 0.02 });
+      if (attivi && ok) lim.extend(l.getBounds());
+    });
+    lista.forEach((b) => { if (attivi) lim.extend([b.lat, b.lng]); });
+    if (attivi && lim.isValid()) mappa.flyToBounds(lim, { paddingTopLeft: window.innerWidth <= 720 ? [30, 170] : [400, 90], paddingBottomRight: window.innerWidth <= 720 ? [30, Math.round(window.innerHeight * 0.6)] : [60, 90], maxZoom: 17, duration: 0.8 });
+  }
+  $('apri-filtri').addEventListener('click', () => {
+    const p = $('filtri'); p.hidden = !p.hidden; $('apri-filtri').setAttribute('aria-expanded', String(!p.hidden));
+    document.body.classList.toggle('con-scheda', !p.hidden || !$('scheda').hidden);
+    if (!p.hidden && !$('f-menu').children.length) { montaFiltri(); applicaFiltri(); }
+  });
+  $('f-chiudi').addEventListener('click', () => { $('filtri').hidden = true; $('apri-filtri').setAttribute('aria-expanded', 'false'); });
+  $('f-azzera').addEventListener('click', () => { Object.keys(scelte).forEach((k) => { scelte[k] = ''; }); aggiornaFiltri(); applicaFiltri(); });
 
   // ---------- foglio e mappale sulla mappa (solo da vicino e solo per i beni in vista) ----------
   const etichette = L.layerGroup().addTo(mappa);
