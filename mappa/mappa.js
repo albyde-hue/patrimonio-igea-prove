@@ -1,0 +1,287 @@
+'use strict';
+/*
+ * Mappa del Patrimonio IGEA – ambiente di prova.
+ * Parametri compatibili con l'app: ?id=&lat=&lng=&comune=&localita=&zoom=
+ * Nessuna dipendenza da servizi a pagamento: librerie e dati serviti dal sito,
+ * sfondi da servizi pubblici con ripiego automatico se uno non risponde.
+ */
+(function () {
+  const RAS = 'https://webgis.regione.sardegna.it/geoserverraster/ows';
+  const ADE = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
+  const ATT_RAS = '© <a href="https://www.sardegnageoportale.it" target="_blank" rel="noopener">Regione Autonoma della Sardegna</a>';
+  const ATT_ADE = 'Catasto © <a href="https://www.agenziaentrate.gov.it" target="_blank" rel="noopener">Agenzia delle Entrate</a> CC BY 4.0';
+  const ATT_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  const ATT_ESRI = 'Immagini © Esri';
+  const APP_SCHEDA = 'https://patrimonio.igeaspa.it/#appName=PATRIMONIOIGEASpA-335072229&page=detail&table=Patrimonio%20Immobiliare%20IGEA%20S.p.A.&row=';
+
+  // Il catasto non pubblica in Web Mercator: si chiede in coordinate geografiche ETRS89.
+  const CRS_4258 = L.extend({}, L.CRS.EPSG4326, { code: 'EPSG:4258' });
+
+  const $ = (id) => document.getElementById(id);
+  const leggi = (k) => {
+    const q = new URLSearchParams(location.search);
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    return (q.get(k) || h.get(k) || '').trim();
+  };
+  const idValido = (s) => /^[A-Z]\d{3,6}$/.test(s);
+  const num = (s) => { const n = Number.parseFloat(String(s).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+
+  // ---------- mappa e sfondi ----------
+  const mappa = L.map('mappa', { zoomControl: false, preferCanvas: true, minZoom: 7, maxZoom: 20 })
+    .setView([40.05, 9.0], 8);
+  L.control.zoom({ position: 'bottomright' }).addTo(mappa);
+  L.control.scale({ position: 'bottomright', imperial: false }).addTo(mappa);
+  mappa.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+
+  const wmsRas = (layer) => L.tileLayer.wms(RAS, {
+    layers: layer, format: 'image/jpeg', version: '1.1.1', maxZoom: 20, attribution: ATT_RAS, tileSize: 512
+  });
+  const esri = () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, maxNativeZoom: 19, attribution: ATT_ESRI
+  });
+  const osm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: ATT_OSM });
+
+  // Per ogni sfondo, l'elenco dei fornitori in ordine di preferenza.
+  // Satellite Esri come predefinito: rete di distribuzione mondiale, regge molti utenti.
+  // Le ortofoto della Regione si caricano solo su scelta, perché il server limita le richieste.
+  const SFONDI = {
+    satellite: [esri, osm],
+    orto2025: [() => wmsRas('raster:Mosaico_ortofoto_2025'), esri, osm],
+    orto1954: [() => wmsRas('raster:ortofoto_1954_1955'), () => wmsRas('raster:Mosaico_ortofoto_2025'), esri],
+    orto1945: [() => wmsRas('raster:ortofoto_1940_1945'), () => wmsRas('raster:Mosaico_ortofoto_2025'), esri],
+    strade: [osm, esri]
+  };
+
+  let sfondo = null;
+  function mettiSfondo(nome, indice = 0) {
+    if (sfondo) mappa.removeLayer(sfondo);
+    const fornitori = SFONDI[nome];
+    sfondo = fornitori[indice]().addTo(mappa);
+    sfondo.bringToBack();
+    sorvegliaErrori(sfondo, () => {
+      if (indice + 1 < fornitori.length) {
+        avvisa('Sfondo non raggiungibile: passo a quello alternativo.');
+        mettiSfondo(nome, indice + 1);
+      }
+    });
+    document.querySelectorAll('.segmenti button').forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.sfondo === nome)));
+  }
+
+  // Ripiego: se in pochi secondi falliscono molte tessere e nessuna arriva, si cambia fornitore.
+  function sorvegliaErrori(strato, ripiega) {
+    let errori = 0, buone = 0, fatto = false;
+    strato.on('tileerror', () => {
+      errori += 1;
+      if (!fatto && errori >= 6 && buone === 0) { fatto = true; ripiega(); }
+    });
+    strato.on('tileload', () => { buone += 1; });
+  }
+
+  // Le zone con mappe catastali solo raster arrivano con fondo beige pieno:
+  // il riquadro dedicato usa la fusione "moltiplica", così l'ortofoto resta visibile sotto.
+  mappa.createPane('catasto').style.zIndex = 260;
+  const catasto = L.tileLayer.wms(ADE, {
+    pane: 'catasto',
+    layers: 'CP.CadastralParcel', format: 'image/png', transparent: 'TRUE', version: '1.1.1', uppercase: true, // il server rende trasparente solo con parametri maiuscoli
+    crs: CRS_4258, minZoom: 15, maxZoom: 20, opacity: 0.85, attribution: ATT_ADE
+  });
+  $('catasto').addEventListener('change', (e) => {
+    if (e.target.checked) {
+      catasto.addTo(mappa);
+      if (mappa.getZoom() < 15) avvisa('Il catasto si vede da vicino: avvicinati alla zona.');
+    } else mappa.removeLayer(catasto);
+  });
+
+  document.querySelectorAll('.segmenti button').forEach((b) =>
+    b.addEventListener('click', () => mettiSfondo(b.dataset.sfondo)));
+
+  // ---------- ieri / oggi ----------
+  mappa.createPane('confronto').style.zIndex = 250;
+  let strato1954 = null, posizione = 0.5;
+  function ritaglia() {
+    if (!strato1954) return;
+    const nw = mappa.containerPointToLayerPoint([0, 0]);
+    const se = mappa.containerPointToLayerPoint(mappa.getSize());
+    const x = nw.x + mappa.getSize().x * posizione;
+    mappa.getPane('confronto').style.clip = `rect(${nw.y}px, ${x}px, ${se.y}px, ${nw.x}px)`;
+    $('cursore').style.left = `${posizione * 100}%`;
+  }
+  $('confronta').addEventListener('click', () => {
+    const attivo = !strato1954;
+    $('confronta').setAttribute('aria-pressed', String(attivo));
+    $('cursore').hidden = !attivo;
+    if (attivo) {
+      mettiSfondo('satellite');
+      strato1954 = L.tileLayer.wms(RAS, {
+        layers: 'raster:ortofoto_1954_1955', format: 'image/jpeg', version: '1.1.1', pane: 'confronto',
+        maxZoom: 20, attribution: ATT_RAS, tileSize: 512
+      }).addTo(mappa);
+      sorvegliaErrori(strato1954, () => {
+        avvisa('Le foto storiche della Regione non rispondono ora: riprova più tardi.');
+        $('confronta').click();
+      });
+      ritaglia();
+    } else {
+      mappa.removeLayer(strato1954); strato1954 = null;
+      mappa.getPane('confronto').style.clip = '';
+    }
+  });
+  mappa.on('move zoom resize', ritaglia);
+  (function trascina() {
+    const m = document.querySelector('.maniglia');
+    let attivo = false;
+    const muovi = (x) => { posizione = Math.min(0.95, Math.max(0.05, x / window.innerWidth)); ritaglia(); };
+    m.addEventListener('pointerdown', (e) => { attivo = true; m.setPointerCapture(e.pointerId); e.preventDefault(); });
+    m.addEventListener('pointermove', (e) => { if (attivo) muovi(e.clientX); });
+    m.addEventListener('pointerup', () => { attivo = false; });
+    L.DomEvent.disableClickPropagation(m);
+  })();
+
+  // ---------- dati ----------
+  const beni = new Map();
+  let poligoni = null, evidenza = null, alone = null, pin = null;
+
+  const STILE_TUTTI = { color: '#ffd43b', weight: 1, opacity: 0.8, fillColor: '#ffd43b', fillOpacity: 0.08 };
+  const STILE_SCELTO = { color: '#ff6b2c', weight: 3, opacity: 1, fillColor: '#ff6b2c', fillOpacity: 0.18 };
+
+  Promise.all([
+    fetch('../dati/beni.json').then((r) => { if (!r.ok) throw new Error('beni'); return r.json(); }),
+    fetch('../dati/poligoni.geojson').then((r) => { if (!r.ok) throw new Error('poligoni'); return r.json(); })
+  ]).then(([elenco, geo]) => {
+    elenco.forEach((b) => beni.set(b.id, b));
+    poligoni = L.geoJSON(geo, {
+      style: STILE_TUTTI,
+      onEachFeature: (f, strato) => strato.on('click', () => seleziona(f.properties.id, false))
+    });
+    if ($('tutti').checked) poligoni.addTo(mappa);
+    $('carico').hidden = true;
+    avvio();
+  }).catch(() => {
+    $('carico').textContent = 'Dati non disponibili al momento. Riprova tra poco.';
+  });
+
+  $('tutti').addEventListener('change', (e) => {
+    if (!poligoni) return;
+    if (e.target.checked) poligoni.addTo(mappa); else mappa.removeLayer(poligoni);
+  });
+
+  function avvio() {
+    mettiSfondo('satellite');
+    const id = leggi('id').toUpperCase();
+    if (idValido(id) && beni.has(id)) { seleziona(id, true, num(leggi('zoom'))); return; }
+    // Solo coordinate (link vecchi): centra sul punto senza scheda.
+    const lat = num(leggi('lat')), lng = num(leggi('lng'));
+    if (lat && lng && lat > 38.8 && lat < 41.4 && lng > 8 && lng < 10) mappa.setView([lat, lng], num(leggi('zoom')) || 17);
+  }
+
+  function seleziona(id, vola, zoom) {
+    const b = beni.get(id);
+    if (!b) return;
+    [evidenza, alone, pin].forEach((s) => s && mappa.removeLayer(s));
+    evidenza = alone = pin = null;
+    const f = poligoni && poligoni.getLayers().find((s) => s.feature.properties.id === id);
+    if (f) {
+      const g = f.feature;
+      alone = L.geoJSON(g, { style: { color: '#ff6b2c', weight: 10, opacity: 0.3, fill: false }, interactive: false }).addTo(mappa);
+      evidenza = L.geoJSON(g, { style: STILE_SCELTO, interactive: false }).addTo(mappa);
+      if (vola) mappa.flyToBounds(evidenza.getBounds(), { ...margini(), maxZoom: zoom ? Math.min(zoom, 19) : 18, duration: 1.2 });
+    } else {
+      pin = L.marker([b.lat, b.lng], { icon: L.divIcon({ className: '', html: '<div class="pin-bene"></div>', iconSize: [22, 22] }) }).addTo(mappa);
+      if (vola) mappa.flyTo([b.lat, b.lng], zoom || 17, { duration: 1.2 });
+    }
+    mostraScheda(b, !f);
+    history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
+  }
+
+  // Su smartphone la scheda copre la metà bassa: il bene va inquadrato nella parte libera.
+  function margini() {
+    return window.innerWidth <= 720
+      ? { paddingTopLeft: [30, 170], paddingBottomRight: [30, Math.round(window.innerHeight * 0.6)] }
+      : { paddingTopLeft: [80, 90], paddingBottomRight: [420, 90] };
+  }
+
+  // ---------- scheda ----------
+  function mq(v) {
+    const n = num(String(v).replace(/\./g, '').replace(',', '.'));
+    if (n === null) return String(v);
+    return n >= 10000 ? `${(n / 10000).toLocaleString('it-IT', { maximumFractionDigits: 2 })} ha` : `${n.toLocaleString('it-IT')} m²`;
+  }
+  function mostraScheda(b, senzaPerimetro) {
+    const nat = $('s-natura');
+    nat.textContent = b.natura || 'Bene';
+    nat.className = 'chip' + (b.natura === 'Fabbricato' ? ' fabbricato' : '');
+    $('s-id').textContent = b.id;
+    $('s-luogo').textContent = [b.comune, b.localita].filter(Boolean).join(' · ');
+    const righe = [
+      ['Foglio', b.foglio], ['Mappale', b.mappale], ['Subalterno', b.sub], ['Sezione', b.sezione],
+      ['Categoria', b.categoria], ['Superficie', b.superficie && mq(b.superficie)],
+      ['Indirizzo', [b.indirizzo, b.civico].filter(Boolean).join(' ')]
+    ];
+    const dl = $('s-dati');
+    dl.replaceChildren();
+    righe.filter(([, v]) => v).forEach(([k, v]) => {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      dl.append(dt, dd);
+    });
+    $('s-nota').hidden = !senzaPerimetro;
+    const pos = `${b.lat},${b.lng}`;
+    $('a-strada').href = `https://www.google.com/maps/dir/?api=1&destination=${pos}`;
+    $('a-3d').href = `https://earth.google.com/web/@${pos},400a,800d,35y,0h,45t,0r`;
+    $('a-app').href = APP_SCHEDA + encodeURIComponent(b.id);
+    $('scheda').hidden = false;
+    document.body.classList.add('con-scheda');
+  }
+  $('chiudi').addEventListener('click', () => {
+    $('scheda').hidden = true;
+    document.body.classList.remove('con-scheda');
+    [evidenza, alone, pin].forEach((s) => s && mappa.removeLayer(s));
+    history.replaceState(null, '', location.pathname);
+  });
+  $('a-condividi').addEventListener('click', async () => {
+    const url = location.href;
+    const titolo = `Bene IGEA ${$('s-id').textContent}`;
+    try {
+      if (navigator.share) await navigator.share({ title: titolo, url });
+      else { await navigator.clipboard.writeText(url); avvisa('Link copiato negli appunti.'); }
+    } catch (_) { /* condivisione annullata dall'utente */ }
+  });
+
+  // ---------- ricerca ----------
+  const input = $('cerca'), lista = $('risultati');
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  input.addEventListener('input', () => {
+    const q = norm(input.value.trim());
+    lista.replaceChildren();
+    if (q.length < 2) { lista.hidden = true; return; }
+    const trovati = [];
+    for (const b of beni.values()) {
+      if (norm(b.id).startsWith(q) || norm(b.comune).includes(q) || norm(b.localita).includes(q)) trovati.push(b);
+      if (trovati.length >= 8) break;
+    }
+    trovati.forEach((b) => {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.textContent = `${b.id} – ${b.natura || ''}`;
+      const s = document.createElement('small');
+      s.textContent = [b.comune, b.localita].filter(Boolean).join(' · ');
+      li.append(s);
+      li.addEventListener('click', () => { lista.hidden = true; input.value = b.id; seleziona(b.id, true); });
+      lista.append(li);
+    });
+    lista.hidden = trovati.length === 0;
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const p = lista.querySelector('li'); if (p) p.click(); }
+    if (e.key === 'Escape') lista.hidden = true;
+  });
+
+  // ---------- avvisi ----------
+  let tAvviso = 0;
+  function avvisa(testo) {
+    const a = $('avviso');
+    a.textContent = testo; a.hidden = false;
+    clearTimeout(tAvviso); tAvviso = setTimeout(() => { a.hidden = true; }, 3500);
+  }
+})();

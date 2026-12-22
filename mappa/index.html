@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://webgis.regione.sardegna.it https://wms.cartografia.agenziaentrate.gov.it https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Mappa del Patrimonio IGEA – prova</title>
+  <link rel="stylesheet" href="../lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="mappa.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <div class="prova" role="note">Ambiente di prova – non ufficiale</div>
+
+  <header class="barra">
+    <div class="marchio">
+      <span class="marchio-titolo">Patrimonio IGEA S.p.A.</span>
+      <span class="marchio-sotto">Catalogo georeferenziato</span>
+    </div>
+    <div class="cerca">
+      <input id="cerca" type="search" placeholder="Cerca ID, comune o località" autocomplete="off" aria-label="Cerca un bene">
+      <ul id="risultati" class="risultati" role="listbox" hidden></ul>
+    </div>
+  </header>
+
+  <main id="mappa" aria-label="Mappa dei beni IGEA"></main>
+
+  <section class="strati" aria-label="Sfondo della mappa">
+    <div class="segmenti" role="radiogroup">
+      <button type="button" data-sfondo="satellite" aria-pressed="true">Satellite</button>
+      <button type="button" data-sfondo="orto2025" title="Ortofoto Regione Sardegna 2025">RAS 2025</button>
+      <button type="button" data-sfondo="orto1954" title="Ortofoto storica Regione Sardegna">1954</button>
+      <button type="button" data-sfondo="orto1945" title="Ortofoto storica Regione Sardegna">1940-45</button>
+      <button type="button" data-sfondo="strade">Stradale</button>
+    </div>
+    <label class="interruttore"><input type="checkbox" id="catasto"> Catasto</label>
+    <label class="interruttore"><input type="checkbox" id="tutti" checked> Tutti i beni</label>
+    <button type="button" id="confronta" class="confronta" aria-pressed="false">Ieri / oggi</button>
+  </section>
+
+  <div id="cursore" class="cursore" hidden aria-hidden="true">
+    <span class="etichetta sinistra">1954</span>
+    <span class="maniglia"></span>
+    <span class="etichetta destra">2025</span>
+  </div>
+
+  <aside id="scheda" class="scheda" hidden aria-live="polite">
+    <button type="button" class="chiudi" id="chiudi" aria-label="Chiudi la scheda">×</button>
+    <div class="scheda-testa">
+      <span id="s-natura" class="chip"></span>
+      <h1 id="s-id"></h1>
+      <p id="s-luogo" class="luogo"></p>
+    </div>
+    <dl id="s-dati" class="dati"></dl>
+    <p id="s-nota" class="nota" hidden>Perimetro non ancora disponibile: è mostrata la posizione.</p>
+    <div class="azioni">
+      <a id="a-strada" class="azione" target="_blank" rel="noopener">Indicazioni</a>
+      <button type="button" id="a-condividi" class="azione">Condividi</button>
+      <a id="a-3d" class="azione" target="_blank" rel="noopener">Vista 3D</a>
+      <a id="a-app" class="azione primaria" target="_blank" rel="noopener">Scheda completa</a>
+    </div>
+  </aside>
+
+  <div id="avviso" class="avviso" role="status" hidden></div>
+  <div id="carico" class="carico" role="status">Caricamento dei beni…</div>
+
+  <script src="../lib/leaflet/leaflet.js"></script>
+  <script src="mappa.js"></script>
+</body>
+</html>
