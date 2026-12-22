@@ -163,6 +163,18 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .etichetta-catasto::before { display: none; }
 .elenco-beni li.corrente { background: rgba(255,107,44,.2); cursor: default; }
 
+.riepilogo { width: 420px; }
+.segmenti.piccoli { margin: 0 0 8px; width: 100%; }
+.segmenti.piccoli button { flex: 1; font-size: 12px; padding: 6px 4px; }
+.tabella { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabella th { text-align: left; color: var(--testo-2); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 6px 6px; position: sticky; top: 0; background: #151c19; }
+.tabella th:not(:first-child), .tabella td:not(:first-child) { text-align: right; white-space: nowrap; }
+.tabella td { padding: 7px 6px; border-top: 1px solid var(--bordo); }
+.tabella tr.cliccabile { cursor: pointer; }
+.tabella tr.cliccabile:hover td { background: rgba(16,152,173,.2); }
+.tabella tr.scelta td { background: rgba(16,152,173,.32); }
+.tabella small { color: var(--testo-2); display: block; }
+
 /* etichette leaflet in tema */
 .leaflet-control-attribution { background: rgba(18,24,22,.7) !important; color: var(--testo-2) !important; font-size: 11px; }
 .leaflet-control-attribution a { color: #d3f9d8 !important; }
@@ -185,5 +197,6 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
   }
   .scheda:not([hidden]) ~ .strati, body.con-scheda .strati { display: none; }
   .legenda { width: 100%; justify-content: center; }
+  .riepilogo { width: auto; }
   .leaflet-bottom.leaflet-right { bottom: 0; }
 }

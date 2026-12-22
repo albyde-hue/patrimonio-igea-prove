@@ -40,6 +40,7 @@
     <label class="interruttore"><input type="checkbox" id="concessioni" checked> Concessioni</label>
     <label class="interruttore"><input type="checkbox" id="etichette" checked> Foglio/mappale</label>
     <button type="button" id="confronta" class="confronta" aria-pressed="false">Ieri / oggi</button>
+    <button type="button" id="apri-riepilogo" class="confronta">Riepilogo terreni</button>
     <div class="legenda" aria-label="Legenda">
       <span><i class="q terreno"></i>Terreni</span>
       <span><i class="q fabbricato"></i>Fabbricati</span>
@@ -101,6 +102,34 @@
     <p id="c-senza-storia" class="fonti-titolo" hidden>Scheda storica in preparazione: nessuna fonte istituzionale verificata finora.</p>
     <h2 class="sottotitolo">Beni nella concessione</h2>
     <ul id="c-beni" class="elenco-beni"></ul>
+  </aside>
+
+  <aside id="riepilogo" class="scheda riepilogo" hidden aria-live="polite">
+    <button type="button" class="chiudi" id="r-chiudi" aria-label="Chiudi il riepilogo">×</button>
+    <div class="scheda-testa">
+      <span class="chip">Terreni IGEA</span>
+      <h1>Riepilogo</h1>
+      <p class="luogo">Superfici da foglio dati; quote nelle concessioni stimate sui perimetri</p>
+    </div>
+    <div class="contatori">
+      <div><strong id="r-tot">0</strong><span id="r-tot-ha">0 ha</span></div>
+      <div><strong id="r-in">0</strong><span id="r-in-ha">in concessione</span></div>
+      <div><strong id="r-out">0</strong><span id="r-out-ha">fuori concessione</span></div>
+    </div>
+    <div class="segmenti piccoli" role="radiogroup" aria-label="Raggruppa per">
+      <button type="button" data-gruppo="concessione" aria-pressed="true">Concessione</button>
+      <button type="button" data-gruppo="comune" aria-pressed="false">Comune</button>
+      <button type="button" data-gruppo="localita" aria-pressed="false">Località</button>
+    </div>
+    <div class="segmenti piccoli" role="radiogroup" aria-label="Filtro">
+      <button type="button" data-filtro="tutti" aria-pressed="true">Tutti</button>
+      <button type="button" data-filtro="dentro" aria-pressed="false">In concessione</button>
+      <button type="button" data-filtro="fuori" aria-pressed="false">Fuori concessione</button>
+    </div>
+    <table class="tabella">
+      <thead><tr><th>Gruppo</th><th>Terreni</th><th>Ettari</th></tr></thead>
+      <tbody id="r-righe"></tbody>
+    </table>
   </aside>
 
   <div id="avviso" class="avviso" role="status" hidden></div>

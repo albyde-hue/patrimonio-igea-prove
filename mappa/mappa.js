@@ -64,7 +64,7 @@
         mettiSfondo(nome, indice + 1);
       }
     });
-    document.querySelectorAll('.segmenti button').forEach((b) =>
+    document.querySelectorAll('[data-sfondo]').forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.sfondo === nome)));
   }
 
@@ -93,7 +93,7 @@
     } else mappa.removeLayer(catasto);
   });
 
-  document.querySelectorAll('.segmenti button').forEach((b) =>
+  document.querySelectorAll('[data-sfondo]').forEach((b) =>
     b.addEventListener('click', () => mettiSfondo(b.dataset.sfondo)));
 
   // ---------- ieri / oggi ----------
@@ -219,6 +219,7 @@
     const s = concPerId.get(cid);
     if (!s) return;
     chiudiScheda(false);
+    $('riepilogo').hidden = true;
     if (concScelta) concScelta.setStyle(STILE_CONC);
     concScelta = s; s.setStyle(STILE_CONC_SCELTA); s.bringToFront();
     const p = s.feature.properties, dentro = new Set(p.beni);
@@ -318,6 +319,7 @@
       if (vola) mappa.flyTo([b.lat, b.lng], zoom || 17, { duration: 1.2 });
     }
     if (!$('concessione').hidden) chiudiConcessione();
+    $('riepilogo').hidden = true;
     mostraScheda(b, !f);
     history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
   }
@@ -434,6 +436,99 @@
   }
   mappa.on('moveend zoomend', aggiornaEtichette);
   $('etichette').addEventListener('change', aggiornaEtichette);
+
+  // ---------- riepilogo dei terreni: per concessione, comune o località, dentro o fuori concessione ----------
+  const ha = (v) => (v / 10000).toLocaleString('it-IT', { maximumFractionDigits: 1 });
+  const superficie = (b) => num(String(b.superficie || '').replace(/\./g, '').replace(',', '.')) || 0;
+  let gruppo = 'concessione', filtro = 'tutti', rigaScelta = null;
+
+  // Quote di ogni terreno nelle concessioni (somma massima 100). Senza perimetro: 100% nella concessione del punto.
+  function quoteTerreno(b) {
+    const q = (quoteConc[b.id] || []).filter(([, v]) => v > 0);
+    if (q.length) return q;
+    const c = concDelBene(b.id);
+    return c ? [[c.feature.properties.cid, 100]] : [];
+  }
+  function calcolaRiepilogo() {
+    const terreni = [...beni.values()].filter((b) => b.natura === 'Terreno');
+    const tot = { n: 0, mq: 0 }, dentro = { n: 0, mq: 0 }, fuori = { n: 0, mq: 0 }, gruppi = new Map();
+    const aggiungi = (chiave, etichetta, sotto, b, quota, cid) => {
+      if (!gruppi.has(chiave)) gruppi.set(chiave, { etichetta, sotto, ids: [], mq: 0, cid });
+      const g = gruppi.get(chiave); g.ids.push(b.id); g.mq += superficie(b) * quota / 100;
+    };
+    terreni.forEach((b) => {
+      const q = quoteTerreno(b), inConc = q.reduce((s, [, v]) => s + v, 0), s = superficie(b);
+      tot.n += 1; tot.mq += s;
+      if (inConc > 0) { dentro.n += 1; dentro.mq += s * Math.min(inConc, 100) / 100; }
+      if (inConc < 100) { fuori.n += inConc === 0 ? 1 : 0; fuori.mq += s * (100 - inConc) / 100; }
+      const passa = filtro === 'tutti' || (filtro === 'dentro' ? inConc > 0 : inConc < 100);
+      if (!passa) return;
+      if (gruppo === 'concessione') {
+        if (filtro !== 'fuori') q.forEach(([cid, v]) => {
+          const p = (concPerId.get(cid) || { feature: { properties: { nome: cid } } }).feature.properties;
+          aggiungi(cid, p.nome, p.codice || '', b, v, cid);
+        });
+        if (filtro !== 'dentro' && inConc < 100) aggiungi('_fuori', 'Fuori dalle concessioni', 'include la parte esterna dei terreni a cavallo', b, 100 - inConc);
+      } else {
+        const quota = filtro === 'dentro' ? Math.min(inConc, 100) : filtro === 'fuori' ? 100 - inConc : 100;
+        if (gruppo === 'comune') aggiungi(b.comune || '–', b.comune || 'Senza comune', '', b, quota);
+        else aggiungi(`${b.comune}|${b.localita}`, b.localita || 'Senza località', b.comune || '', b, quota);
+      }
+    });
+    return { tot, dentro, fuori, gruppi: [...gruppi.values()].sort((a, b) => b.mq - a.mq) };
+  }
+  function mostraRiepilogo() {
+    const r = calcolaRiepilogo();
+    $('r-tot').textContent = r.tot.n.toLocaleString('it-IT'); $('r-tot-ha').textContent = `${ha(r.tot.mq)} ha in tutto`;
+    $('r-in').textContent = r.dentro.n.toLocaleString('it-IT'); $('r-in-ha').textContent = `in concessione · ${ha(r.dentro.mq)} ha`;
+    $('r-out').textContent = r.fuori.n.toLocaleString('it-IT'); $('r-out-ha').textContent = `solo fuori · ${ha(r.fuori.mq)} ha fuori`;
+    const tb = $('r-righe'); tb.replaceChildren();
+    r.gruppi.forEach((g) => {
+      const tr = document.createElement('tr'); tr.className = 'cliccabile';
+      const a = document.createElement('td'); a.textContent = g.etichetta;
+      if (g.sotto) { const s = document.createElement('small'); s.textContent = g.sotto; a.append(s); }
+      const n = document.createElement('td'); n.textContent = g.ids.length.toLocaleString('it-IT');
+      const e = document.createElement('td'); e.textContent = ha(g.mq);
+      tr.append(a, n, e);
+      tr.addEventListener('click', () => evidenziaGruppo(g, tr));
+      tb.append(tr);
+    });
+  }
+  function evidenziaGruppo(g, tr) {
+    if (rigaScelta) rigaScelta.classList.remove('scelta');
+    rigaScelta = tr; tr.classList.add('scelta');
+    const set = new Set(g.ids), limiti = L.latLngBounds([]);
+    if (poligoni) poligoni.eachLayer((l) => {
+      const dentro = set.has(l.feature.properties.id);
+      l.setStyle(dentro ? STILE_IN_CONC : stileBene(l.feature.properties.id));
+      if (dentro) limiti.extend(l.getBounds());
+    });
+    g.ids.forEach((i) => { const b = beni.get(i); if (b) limiti.extend([b.lat, b.lng]); });
+    if (concScelta) concScelta.setStyle(STILE_CONC);
+    concScelta = g.cid ? concPerId.get(g.cid) : null;
+    if (concScelta) concScelta.setStyle(STILE_CONC_SCELTA);
+    if (limiti.isValid()) mappa.flyToBounds(limiti, { ...margini(), paddingBottomRight: window.innerWidth <= 720 ? [30, Math.round(window.innerHeight * 0.6)] : [480, 90], maxZoom: 16, duration: 1 });
+  }
+  document.querySelectorAll('#riepilogo [data-gruppo]').forEach((b) => b.addEventListener('click', () => {
+    gruppo = b.dataset.gruppo;
+    document.querySelectorAll('#riepilogo [data-gruppo]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    mostraRiepilogo();
+  }));
+  document.querySelectorAll('#riepilogo [data-filtro]').forEach((b) => b.addEventListener('click', () => {
+    filtro = b.dataset.filtro;
+    document.querySelectorAll('#riepilogo [data-filtro]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    mostraRiepilogo();
+  }));
+  $('apri-riepilogo').addEventListener('click', () => {
+    chiudiScheda(false); if (!$('concessione').hidden) chiudiConcessione();
+    $('riepilogo').hidden = false; document.body.classList.add('con-scheda');
+    mostraRiepilogo();
+  });
+  $('r-chiudi').addEventListener('click', () => {
+    $('riepilogo').hidden = true; document.body.classList.remove('con-scheda');
+    if (concScelta) concScelta.setStyle(STILE_CONC); concScelta = null;
+    if (poligoni) poligoni.eachLayer((l) => l.setStyle(stileBene(l.feature.properties.id)));
+  });
 
   function chiudiScheda(togliClasse = true) {
     $('scheda').hidden = true;
