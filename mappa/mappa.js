@@ -37,7 +37,7 @@
     layers: layer, format: 'image/jpeg', version: '1.1.1', maxZoom: 20, attribution: ATT_RAS, tileSize: 512
   });
   const esri = () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, maxNativeZoom: 19, attribution: ATT_ESRI
+    maxZoom: 20, maxNativeZoom: 19, attribution: ATT_ESRI
   });
   const osm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: ATT_OSM });
 
