@@ -149,8 +149,10 @@
     fetch('../dati/beni.json').then((r) => { if (!r.ok) throw new Error('beni'); return r.json(); }),
     fetch('../dati/poligoni.geojson').then((r) => { if (!r.ok) throw new Error('poligoni'); return r.json(); }),
     // Le concessioni sono un di più: se mancano, la mappa dei beni funziona lo stesso.
-    fetch('../dati/concessioni.geojson').then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  ]).then(([elenco, geo, conc]) => {
+    fetch('../dati/concessioni.geojson').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch('../dati/concessioni_info.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+  ]).then(([elenco, geo, conc, info]) => {
+    schedeStoriche = info || {};
     elenco.forEach((b) => beni.set(b.id, b));
     if (conc) preparaConcessioni(conc);
     poligoni = L.geoJSON(geo, {
@@ -178,6 +180,7 @@
   const STILE_IN_CONC = { color: '#66d9e8', weight: 1.5, opacity: 1, fillColor: '#66d9e8', fillOpacity: 0.35 };
   mappa.createPane('concessioni').style.zIndex = 350;
   const concPerId = new Map();
+  let schedeStoriche = {};
   let concessioni = null, concScelta = null;
 
   function preparaConcessioni(geo) {
@@ -219,6 +222,7 @@
       const dd = document.createElement('dd'); dd.textContent = v;
       dl.append(dt, dd);
     });
+    mostraStoria(schedeStoriche[p.nome]);
     const ul = $('c-beni'); ul.replaceChildren();
     p.beni.map((i) => beni.get(i)).filter(Boolean)
       .sort((a, b) => a.id.localeCompare(b.id))
@@ -237,6 +241,29 @@
     if (vola) mappa.flyToBounds(s.getBounds(), { ...margini(), maxZoom: 15, duration: 1.2 });
     else mappa.fitBounds(s.getBounds(), { ...margini(), maxZoom: 15 });
     history.replaceState(null, '', `?concessione=${encodeURIComponent(cid)}`);
+  }
+  // Sintesi storiche da fonti istituzionali, con link: i testi vengono solo inseriti come testo.
+  function mostraStoria(s) {
+    $('c-storia').hidden = !s;
+    $('c-senza-storia').hidden = !!s;
+    if (!s) return;
+    const dl = $('c-storia-dati'); dl.replaceChildren();
+    [['Cosa si estraeva', s.coltivazione], ['Periodo di attività', s.periodo], ['Storia', s.storia],
+     ['Chiusura', s.chiusura], ['Oggi', s.oggi]].filter(([, v]) => v).forEach(([k, v]) => {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      dl.append(dt, dd);
+    });
+    const at = $('c-attenzione');
+    at.hidden = !s.attenzione;
+    at.textContent = s.attenzione ? `Date non concordi tra le fonti: ${s.attenzione}` : '';
+    const ul = $('c-fonti'); ul.replaceChildren();
+    (s.fonti || []).forEach(([titolo, url]) => {
+      if (!/^https?:\/\//.test(url)) return;
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.href = url; a.textContent = titolo; a.target = '_blank'; a.rel = 'noopener';
+      li.append(a); ul.append(li);
+    });
   }
   function chiudiConcessione() {
     if (concScelta) concScelta.setStyle(STILE_CONC);

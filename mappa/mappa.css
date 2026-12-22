@@ -136,6 +136,14 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .legame:hover { background: rgba(16,152,173,.3); }
 .etichetta-conc { background: rgba(10, 60, 70, .85); color: #e3fafc; border: 1px solid #1098ad; border-radius: 8px; font-weight: 600; }
 
+.storia { border-top: 1px solid var(--bordo); padding-top: 10px; margin-bottom: 12px; }
+.storia-dati { grid-template-columns: 1fr; gap: 2px; }
+.storia-dati dt { margin-top: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.storia-dati dd { font-weight: 400; line-height: 1.45; }
+.fonti-titolo { font-size: 12px; color: var(--testo-2); margin: 8px 0 4px; }
+.fonti { margin: 0; padding-left: 18px; font-size: 13px; }
+.fonti a { color: #99e9f2; }
+
 /* etichette leaflet in tema */
 .leaflet-control-attribution { background: rgba(18,24,22,.7) !important; color: var(--testo-2) !important; font-size: 11px; }
 .leaflet-control-attribution a { color: #d3f9d8 !important; }
