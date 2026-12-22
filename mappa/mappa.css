@@ -175,6 +175,16 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .tabella tr.scelta td { background: rgba(16,152,173,.32); }
 .tabella small { color: var(--testo-2); display: block; }
 
+.sezione-conc { border: 1px solid var(--bordo); border-radius: 12px; margin: 0 0 10px; background: rgba(255,255,255,.03); }
+.sezione-conc > summary { cursor: pointer; list-style: none; padding: 10px 12px; font-size: 13px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--testo-2); display: flex; align-items: center; gap: 8px; }
+.sezione-conc > summary::-webkit-details-marker { display: none; }
+.sezione-conc > summary::before { content: "▸"; color: #3bc9db; transition: transform .15s; }
+.sezione-conc[open] > summary::before { transform: rotate(90deg); }
+.sezione-conc > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.sezione-conc .conta { margin-left: auto; font-size: 11px; background: rgba(255,255,255,.08); border-radius: 999px; padding: 1px 8px; text-transform: none; }
+.sezione-conc.storia { border-top: 1px solid var(--bordo); padding-top: 0; }
+
 /* etichette leaflet in tema */
 .leaflet-control-attribution { background: rgba(18,24,22,.7) !important; color: var(--testo-2) !important; font-size: 11px; }
 .leaflet-control-attribution a { color: #d3f9d8 !important; }

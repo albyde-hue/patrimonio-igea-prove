@@ -239,6 +239,7 @@
     });
     mostraStoria(schedeStoriche[p.nome]);
     const ul = $('c-beni'); ul.replaceChildren();
+    $('c-conta').textContent = p.beni.length.toLocaleString('it-IT');
     p.beni.map((i) => beni.get(i)).filter(Boolean)
       .sort((a, b) => a.id.localeCompare(b.id))
       .forEach((b) => {

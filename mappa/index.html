@@ -91,17 +91,23 @@
       <div><strong id="c-terreni">0</strong><span>terreni</span></div>
       <div><strong id="c-fabbricati">0</strong><span>fabbricati</span></div>
     </div>
-    <dl id="c-dati" class="dati"></dl>
-    <section id="c-storia" class="storia" hidden>
-      <h2 class="sottotitolo">Storia e attività</h2>
+    <!-- Sezioni richiudibili: dettagli e storia si chiudono per arrivare subito all'elenco dei beni. -->
+    <details id="c-dettagli" class="sezione-conc" open>
+      <summary>Dettagli della concessione</summary>
+      <dl id="c-dati" class="dati"></dl>
+    </details>
+    <details id="c-storia" class="sezione-conc storia" open hidden>
+      <summary>Storia e attività</summary>
       <dl id="c-storia-dati" class="dati storia-dati"></dl>
       <p id="c-attenzione" class="nota" hidden></p>
       <p class="fonti-titolo">Fonti verificate</p>
       <ul id="c-fonti" class="fonti"></ul>
-    </section>
+    </details>
     <p id="c-senza-storia" class="fonti-titolo" hidden>Scheda storica in preparazione: nessuna fonte istituzionale verificata finora.</p>
-    <h2 class="sottotitolo">Beni nella concessione</h2>
-    <ul id="c-beni" class="elenco-beni"></ul>
+    <details id="c-elenco" class="sezione-conc" open>
+      <summary>Beni nella concessione <span id="c-conta" class="conta"></span></summary>
+      <ul id="c-beni" class="elenco-beni"></ul>
+    </details>
   </aside>
 
   <aside id="riepilogo" class="scheda riepilogo" hidden aria-live="polite">
