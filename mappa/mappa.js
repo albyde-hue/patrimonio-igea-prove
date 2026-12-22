@@ -645,35 +645,6 @@
     } catch (_) { /* condivisione annullata dall'utente */ }
   });
 
-  // ---------- ricerca ----------
-  const input = $('cerca'), lista = $('risultati');
-  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  input.addEventListener('input', () => {
-    const q = norm(input.value.trim());
-    lista.replaceChildren();
-    if (q.length < 2) { lista.hidden = true; return; }
-    const trovati = [];
-    for (const b of beni.values()) {
-      if (norm(b.id).startsWith(q) || norm(b.comune).includes(q) || norm(b.localita).includes(q)) trovati.push(b);
-      if (trovati.length >= 8) break;
-    }
-    trovati.forEach((b) => {
-      const li = document.createElement('li');
-      li.setAttribute('role', 'option');
-      li.textContent = `${b.id} – ${b.natura || ''}`;
-      const s = document.createElement('small');
-      s.textContent = [b.comune, b.localita].filter(Boolean).join(' · ');
-      li.append(s);
-      li.addEventListener('click', () => { lista.hidden = true; input.value = b.id; seleziona(b.id, true); });
-      lista.append(li);
-    });
-    lista.hidden = trovati.length === 0;
-  });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { const p = lista.querySelector('li'); if (p) p.click(); }
-    if (e.key === 'Escape') lista.hidden = true;
-  });
-
   // ---------- smartphone: cassetti e pannelli a due altezze ----------
   const smartphone = () => window.innerWidth <= 720;
   $('apri-livelli').addEventListener('click', () => {

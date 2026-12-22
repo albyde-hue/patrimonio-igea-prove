@@ -200,7 +200,7 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
 .pulsante-filtri { height: 44px; padding: 0 14px; border-radius: var(--raggio); border: 1px solid var(--bordo); background: var(--vetro); color: var(--testo);
   font: inherit; font-weight: 700; cursor: pointer; margin-left: 8px; white-space: nowrap; }
 .pulsante-filtri b { background: var(--verde); border-radius: 999px; padding: 0 7px; margin-left: 4px; font-size: 12px; }
-.cerca { display: flex; align-items: flex-start; }
+.cerca { display: flex; align-items: flex-start; justify-content: flex-end; }
 .cerca input { flex: 1; }
 /* pannello filtri: colonna con menu in alto ed elenco che usa tutto lo spazio restante (un solo scorrimento) */
 .filtri-pannello { left: 14px; right: auto; width: 380px; background: #151b19; backdrop-filter: none; overflow: hidden; }
@@ -238,7 +238,6 @@ html, body { margin: 0; height: 100%; background: #0d1210; color: var(--testo); 
   .marchio { display: none; }
   .barra { top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; z-index: 1170; } /* sopra ai cassetti: ricerca e filtri sempre raggiungibili */
   .cerca { flex: 1; margin: 0; }
-  .cerca input { height: 42px; font-size: 15px; }
   .pulsante-filtri { height: 42px; padding: 0 12px; margin-left: 6px; }
   .risultati { top: 48px; }
   .leaflet-control-zoom { display: none; } /* su smartphone si ingrandisce con due dita */
